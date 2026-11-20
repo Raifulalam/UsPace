@@ -1,0 +1,37 @@
+declare module '@couples/space-core' {
+  export type Anniversary = { upcoming: boolean; daysTogether: number; daysToNext: number; years: number; isToday: boolean; nextDate: string };
+  export const DAY: number;
+  export function anniversaryInfo(dateStr: string, todayMs?: number): Anniversary | null;
+  export function localTodayMs(d?: Date): number;
+  export function initialsOf(name: string): string;
+  export function hueOf(str: string): number;
+  export function formatRelative(thenMs: number, nowMs?: number): string;
+  export function dayKey(iso: string, offsetMinutes?: number): string;
+  export function groupByDay<T>(items: T[], getIso: (x: T) => string, offsetMinutes?: number): { key: string; items: T[] }[];
+  export const TTL_OPTIONS: readonly { sec: number; label: string }[];
+  export const ALLOWED_TTL: readonly number[];
+  export const REACTIONS: readonly string[];
+  export const STICKERS: readonly string[];
+  export function validateReaction(p: unknown): string | null;
+  export function validateSticker(p: unknown): string | null;
+  export function validateReplyTo(v: unknown): string | null;
+  export const QUESTIONS: readonly { id: string; text: string }[];
+  export function questionForDay(day: string, seed: string): { id: string; text: string } | null;
+  export type QuizQ = { q: string; options: string[] };
+  export type Quiz = { title: string; questions: QuizQ[] };
+  export const QUIZ_PACKS: readonly { id: string; title: string; questions: QuizQ[] }[];
+  export function validateAnswer(p: unknown): { text: string } | null;
+  export function validateQuiz(p: unknown): Quiz | null;
+  export function validateQuizKey(p: unknown, quiz: Quiz): { answers: number[] } | null;
+  export function validateGuess(p: unknown, quiz: Quiz): { guesses: number[] } | null;
+  export function scoreQuiz(answers: number[], guesses: number[]): { correct: number; total: number; percent: number };
+  export function validateNote(p: unknown): { text: string; sticker?: string; media?: unknown[] } | null;
+  export function validateMilestone(p: unknown): { title: string; emoji?: string } | null;
+  export const MOODS: readonly { emoji: string; label: string }[];
+  export function validateMood(p: unknown): { emoji: string; text?: string } | null;
+  export const GIFTS: readonly string[];
+  export function nextOccurrence(dateStr: string, repeat: 'none' | 'yearly', todayMs?: number): { date: string; daysAway: number; isToday: boolean; years: number } | null;
+  export function formatDuration(sec: number): string;
+  export function validateCallSignal(p: unknown): { t: 'offer' | 'answer'; sdp: string } | { t: 'ice'; candidate: { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null } } | null;
+  export function lastSeenMessageId(messages: { id: string | null; senderId: string }[], partnerLastReadId: string | null, myId: string): string | null;
+}
