@@ -1,4 +1,4 @@
-﻿package com.couples.wallpaper
+package com.couples.wallpaper
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -40,9 +40,11 @@ import kotlinx.coroutines.launch
 
 private data class NativeCallRow(
     val id: String,
+    val direction: String,
     val type: String,
     val status: String,
-    val createdAt: String,
+    val durationSec: Int,
+    val startedAt: String,
 )
 
 private data class NativeCallsState(
@@ -65,14 +67,27 @@ private class NativeCallsViewModel : ViewModel() {
                         val call = items.getJSONObject(it)
                         NativeCallRow(
                             id = call.getString("id"),
+                            direction = call.optString("direction", "outgoing"),
                             type = call.optString("type", "audio"),
                             status = call.optString("status", "unknown"),
-                            createdAt = call.optString("createdAt", ""),
+                            durationSec = call.optInt("durationSec", 0),
+                            startedAt = call.optString("startedAt", call.optString("createdAt", "")),
                         )
                     },
                 )
             } catch (e: Exception) {
                 _state.value = NativeCallsState(loading = false, error = e.message ?: "Could not load call history.")
+            }
+        }
+    }
+
+    fun removeCall(id: String) {
+        viewModelScope.launch {
+            runCatching {
+                SyncHub.api.delete("/calls/history/$id")
+                _state.value = _state.value.copy(calls = _state.value.calls.filterNot { it.id == id })
+            }.onFailure { e ->
+                _state.value = _state.value.copy(error = e.message ?: "Could not remove call.")
             }
         }
     }
@@ -155,8 +170,16 @@ class NativeCallsActivity : ComponentActivity() {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.calls, key = { it.id }) { call ->
                             Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp)) {
-                                Text("${call.type.replaceFirstChar { it.uppercase() }} Â· ${call.status} Â· ${call.createdAt}")
+                                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        val dir = if (call.direction == "outgoing") "Outgoing" else "Incoming"
+                                        val dur = if (call.durationSec > 0) " · ${SpaceCore.formatDuration(call.durationSec)}" else ""
+                                        Text("$dir ${call.type} · ${call.status}$dur")
+                                        Text(SpaceCore.formatRelative(call.startedAt), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    androidx.compose.material3.TextButton(onClick = { model.removeCall(call.id) }) {
+                                        Text("Remove")
+                                    }
                                 }
                             }
                         }

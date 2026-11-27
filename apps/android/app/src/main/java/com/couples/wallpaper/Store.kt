@@ -57,6 +57,12 @@ class Store(context: Context) {
     var hideWhenLocked: Boolean
         get() = prefs.getBoolean("hideWhenLocked", true)
         set(v) { prefs.edit().putBoolean("hideWhenLocked", v).apply() }
+    var appearanceMode: String
+        get() = prefs.getString("appearanceMode", "auto") ?: "auto"
+        set(v) { prefs.edit().putString("appearanceMode", v).apply() }
+    var coupleTheme: String
+        get() = prefs.getString("coupleTheme", "lavender") ?: "lavender"
+        set(v) { prefs.edit().putString("coupleTheme", v).apply() }
 
     fun hasSession() = !refreshCookie.isNullOrEmpty() && !deviceId.isNullOrEmpty()
 
