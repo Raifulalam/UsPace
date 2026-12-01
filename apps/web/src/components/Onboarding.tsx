@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Heart, X } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import type { Couple, Invitation } from '@/lib/types';
+import BrandMark from './BrandMark';
 
 type Props = { couple: Couple | null; onChange: () => void | Promise<void> };
 
@@ -47,7 +48,7 @@ export default function Onboarding({ couple, onChange }: Props) {
   return (
     <div className="mx-auto grid max-w-xl gap-5 px-5 py-10">
       <div className="text-center">
-        <Heart className="mx-auto mb-3 h-9 w-9 fill-accent text-accent" aria-hidden />
+        <BrandMark size={44} className="mx-auto mb-3 rounded-xl" />
         <h1 className="text-2xl font-semibold">{couple ? couple.name : 'Welcome — let’s set up your space'}</h1>
         <p className="mt-1 text-muted">{couple ? 'Invite your partner. Nobody joins until you confirm them.' : 'Start a room, or join your partner’s with their invite code.'}</p>
       </div>

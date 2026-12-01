@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Brush, Heart, Home as HomeIcon, Images, KeyRound, LogOut, MessageCircle, Monitor, Moon, Settings as SettingsIcon, ShieldAlert, ShieldCheck, Sun, UsersRound } from 'lucide-react';
+import { Brush, Home as HomeIcon, Images, KeyRound, LogOut, MessageCircle, Monitor, Moon, Settings as SettingsIcon, ShieldAlert, ShieldCheck, Sun, UsersRound } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/session';
 import { useAppearance } from '@/lib/appearance';
@@ -17,6 +17,7 @@ import Memories from './Memories';
 import SecurityPanel from './SecurityPanel';
 import RecoveryKeyDialog from './RecoveryKeyDialog';
 import SocialFeed from './SocialFeed';
+import BrandMark from './BrandMark';
 
 export default function Space() {
   const { user, status, logout } = useAuth();
@@ -53,7 +54,7 @@ export default function Space() {
 
   const header = (title: string, extra?: ReactNode) => (
     <header className="flex h-[4.5rem] w-full items-center justify-between px-4 sm:px-6 lg:px-10">
-      <h1 className="flex min-w-0 items-center gap-2 truncate text-base font-semibold sm:text-lg"><Heart className="h-5 w-5 shrink-0 fill-accent text-accent" aria-hidden /><span className="truncate">{title}</span></h1>
+      <h1 className="flex min-w-0 items-center gap-2 truncate text-base font-semibold sm:text-lg"><BrandMark size={28} className="shrink-0 rounded-md" /><span className="truncate">{title}</span></h1>
       <div className="flex items-center gap-1.5">
         <button className={`btn-ghost px-2.5 ${section === 'social' ? 'border-accent2 bg-accent2/10' : ''}`} aria-current={section === 'social' ? 'page' : undefined} onClick={() => setSection('social')}><UsersRound className="h-4 w-4" aria-hidden /><span className="max-sm:sr-only">Community</span></button>
         <button className={`btn-ghost px-2.5 ${section === 'space' ? 'border-accent2 bg-accent2/10' : ''}`} aria-current={section === 'space' ? 'page' : undefined} onClick={() => setSection('space')}><HomeIcon className="h-4 w-4" aria-hidden /><span className="max-sm:sr-only">Our Space</span></button>

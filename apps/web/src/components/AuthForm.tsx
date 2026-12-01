@@ -2,9 +2,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Heart } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/lib/session';
 import { ApiError } from '@/lib/api';
+import BrandMark from './BrandMark';
 
 function explain(e: unknown): string {
   if (e instanceof ApiError && e.code === 'ACCOUNT_SUSPENDED') return 'This account is suspended or scheduled for deletion. If you deleted it by mistake you can restore it within 14 days.';
@@ -44,12 +45,10 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f6f2] px-4 py-8 sm:px-6">
+    <main className="flex min-h-screen items-center justify-center bg-[#1b203e] bg-cover bg-center bg-no-repeat px-4 py-8 sm:px-6" style={{ backgroundImage: "url('/auth-background.svg')" }}>
       <section className="w-full max-w-[440px] rounded-[28px] border border-[#e8e7e2] bg-white px-6 py-8 shadow-[0_12px_40px_rgba(27,39,51,0.08)] sm:px-10 sm:py-10">
         <header className="mb-8 text-center">
-          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[#eaf1ff] text-[#0866ff]">
-            <Heart className="h-6 w-6 fill-current" aria-hidden />
-          </div>
+          <BrandMark size={52} className="mx-auto mb-4 rounded-[14px]" />
           <p className="mb-2 text-sm font-semibold tracking-wide text-[#0866ff]">OUR SPACE</p>
           <h1 id="auth-title" className="text-2xl font-semibold tracking-tight text-[#1c1e21]">
             {mode === 'login' ? 'Welcome back' : 'Create your account'}

@@ -1,0 +1,16 @@
+{
+  "name": "Our Space",
+  "short_name": "Our Space",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1B203E",
+  "theme_color": "#1B203E",
+  "icons": [
+    {
+      "src": "/brand-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
