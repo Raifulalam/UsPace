@@ -92,7 +92,7 @@ export default function Space() {
   );
 
   const settings = showSettings ? <Settings hasPartner={couple?.status === 'active'} onClose={() => setShowSettings(false)} /> : null;
-  if (section === 'social') {
+  if (section === 'social' && couple?.status !== 'active') {
     return <>{header('Community')}<SocialFeed user={user} couple={couple ?? null} onOpenSpace={() => setSection('space')} />{settings}</>;
   }
   if (couple?.status === 'suspended') {
@@ -108,12 +108,20 @@ export default function Space() {
     );
   }
   if (!couple || couple.status !== 'active') return <>{header(couple?.name ?? 'Our Space')}<Onboarding couple={couple} onChange={loadCouple} />{settings}</>;
-  return <><ActiveSpace key={couple.id} user={user} couple={couple} header={header} onCoupleChanged={loadCouple} />{settings}</>;
+  return (
+    <>
+      <div className={section === 'social' ? '' : 'hidden'}>
+        {section === 'social' && <>{header('Community')}<SocialFeed user={user} couple={couple} onOpenSpace={() => setSection('space')} /></>}
+      </div>
+      <ActiveSpace key={couple.id} user={user} couple={couple} header={header} onCoupleChanged={loadCouple} visible={section === 'space'} />
+      {settings}
+    </>
+  );
 }
 
-type ActiveProps = { user: User; couple: Couple; header: (title: string, extra?: ReactNode) => ReactNode; onCoupleChanged: () => void };
+type ActiveProps = { user: User; couple: Couple; header: (title: string, extra?: ReactNode) => ReactNode; onCoupleChanged: () => void; visible: boolean };
 
-function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
+function ActiveSpace({ user, couple, header, onCoupleChanged, visible }: ActiveProps) {
   const ref = useRef<E2EE | null>(null);
   const syncing = useRef(false);
   const memberIds = useRef<string[]>([]);
@@ -216,15 +224,15 @@ function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
 
   return (
     <>
-      {header(couple.name, shield)}
-      {err && <p role="alert" className="mx-3 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500 sm:mx-6 lg:mx-10">
+      {visible && header(couple.name, shield)}
+      {visible && err && <p role="alert" className="mx-3 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500 sm:mx-6 lg:mx-10">
         <span>{err}</span>{initFailed && <button className="font-medium underline" onClick={() => setInitRetry((v) => v + 1)}>Retry setup</button>}
       </p>}
 
       {!state || !x ? (
-        <main className="grid place-items-center py-20 text-muted">Setting up encryption on this device…</main>
+        visible && <main className="grid place-items-center py-20 text-muted">Setting up encryption on this device…</main>
       ) : waiting ? (
-        <main className="mx-auto grid max-w-md gap-4 px-5 py-6">
+        visible && <main className="mx-auto grid max-w-md gap-4 px-5 py-6">
           <section className="card grid gap-3 text-center" aria-live="polite">
             <KeyRound className="mx-auto h-8 w-8 text-accent2" aria-hidden />
             <h2 className="text-lg font-semibold">This device needs approval</h2>
@@ -243,6 +251,7 @@ function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
         </main>
       ) : (
         <CallProvider user={user} couple={couple} e2ee={x} keyVersion={state.keyVersion}>
+          <div className={visible ? 'contents' : 'hidden'}>
           {state.pending.map((d) => (
             <div key={d.id} className="mx-3 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm sm:mx-6 lg:mx-10" role="alert">
               <span>New device “{d.label}” ({owner(d)}) wants to join. Code <strong className="font-mono">{x.roomCode([d])}</strong>. Approve only if it matches what that device shows.</span>
@@ -280,11 +289,12 @@ function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
               <LoveCanvas user={user} e2ee={x} keyTick={keyTick} keyVersion={state.keyVersion} partnerName={couple.members.find((m) => m.id !== user.id)?.displayName ?? 'your partner'} onKeysUpdated={refresh} />
             </div>
           )}
+          </div>
         </CallProvider>
       )}
 
-      {showSec && state && x && <SecurityPanel e2ee={x} state={state} hasBackup={hasBackup} onClose={() => setShowSec(false)} onChanged={refresh} />}
-      {rk && <RecoveryKeyDialog text={rk} onDone={() => setRk(null)} />}
+      {visible && showSec && state && x && <SecurityPanel e2ee={x} state={state} hasBackup={hasBackup} onClose={() => setShowSec(false)} onChanged={refresh} />}
+      {visible && rk && <RecoveryKeyDialog text={rk} onDone={() => setRk(null)} />}
     </>
   );
 }

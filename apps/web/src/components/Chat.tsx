@@ -8,6 +8,7 @@ import { connectSocket } from '@/lib/socket';
 import type { E2EE } from '@/lib/e2ee';
 import type { ChatMessage, Couple, ReadState, User, WireMessage, WireReaction } from '@/lib/types';
 import { MediaError, friendly, prepareFile, startRecording, type Recording } from '@/lib/mediaClient';
+import { Avatar } from './Avatar';
 import MessageBubble, { type ReactionChip } from './MessageBubble';
 import { CallCard, RoomSettings } from './Home';
 
@@ -314,8 +315,17 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
 
   return (
     <section className="relative flex h-[calc(100vh-8.5rem)] w-full flex-col px-3 pb-3 sm:px-6 lg:px-10" aria-label={`Chat with ${partnerName}`}>
-      <div className="flex items-center justify-between gap-2 py-2 text-xs text-muted">
-        <p aria-live="polite"><Lock className="mr-1 inline h-3 w-3" aria-hidden />End-to-end encrypted · {partnerName} {partnerOnline ? 'is online' : ''} {conn !== 'online' ? `· ${conn}` : ''}</p>
+      <div className="flex items-center justify-between gap-2 border-b border-line py-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Avatar name={partnerName} size={40} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{partnerName}</p>
+            <p className="flex items-center gap-1 truncate text-xs text-muted" aria-live="polite">
+              <Lock className="h-3 w-3 shrink-0" aria-hidden />
+              End-to-end encrypted{partnerOnline ? ' · online' : ''}{conn !== 'online' ? ` · ${conn}` : ''}
+            </p>
+          </div>
+        </div>
         <div className="flex items-center gap-1">
           {pinnedMsgs.length > 0 && <button className="btn-ghost px-2 py-1" aria-label={`${pinnedMsgs.length} pinned messages`} onClick={() => setPanel(panel === 'pins' ? null : 'pins')}><Pin className="h-3.5 w-3.5" aria-hidden />{pinnedMsgs.length}</button>}
           <button className={`btn-ghost px-2 py-1 ${couple.messageTtlSec ? 'border-accent2' : ''}`} aria-label={`Disappearing messages: ${ttlLabel}`} onClick={() => setPanel(panel === 'timer' ? null : 'timer')}><Clock className="h-3.5 w-3.5" aria-hidden />{couple.messageTtlSec ? ttlLabel : ''}</button>
@@ -358,14 +368,14 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
       )}
       {couple.messageTtlSec > 0 && panel !== 'timer' && <p className="mb-1 text-center text-xs text-muted">⏳ New messages disappear after {ttlLabel}.</p>}
 
-      <div className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/50 p-3" role="log" aria-live="polite" aria-relevant="additions">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-line bg-bg/70 p-3 sm:p-4" role="log" aria-live="polite" aria-relevant="additions">
         {cursor && !query && <button className="btn-ghost mx-auto mb-3 block text-sm" onClick={() => loadPage(cursor).catch((e) => setErr(friendly(e)))}>Load earlier messages</button>}
         {shown.length === 0 && <p className="mt-10 text-center text-muted">{query ? 'No messages match.' : 'Say hello 💜 Everything here is encrypted before it leaves your device.'}</p>}
         <ul className="grid gap-2">
           {days.map((g) => (
             <li key={g.key} className="grid gap-2" aria-label={dayLabel(g.key)}>
-              <p className="my-1 text-center text-xs text-muted" role="separator">{dayLabel(g.key)}</p>
-              <ul className="grid gap-2">
+              <p className="mx-auto my-2 w-fit rounded-full border border-line/60 bg-surface px-3 py-1 text-[11px] text-muted shadow-sm" role="separator">{dayLabel(g.key)}</p>
+              <ul className="grid gap-1.5">
                 {g.items.map((m) => {
                   const q = m.replyTo ? byClient.get(m.replyTo) : undefined;
                   const per = m.id ? chips.get(m.id) : undefined;
@@ -405,17 +415,17 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
           <button aria-label="Cancel" onClick={() => { setReplyTo(null); setEditing(null); setDraft(''); }}><X className="h-3.5 w-3.5" /></button>
         </div>
       )}
-      <form onSubmit={submit} className="flex items-center gap-2">
-        <button type="button" className="btn-ghost px-2.5" aria-label="Send a heart" onClick={() => send('heart', null)}><Heart className="h-5 w-5 text-accent" /></button>
-        <button type="button" className="btn-ghost px-2.5" aria-label="Stickers" aria-pressed={panel === 'stickers'} onClick={() => setPanel(panel === 'stickers' ? null : 'stickers')}><Smile className="h-5 w-5" /></button>
+      <form onSubmit={submit} className="flex items-center gap-1.5">
+        <button type="button" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-accent transition hover:bg-line/50" aria-label="Send a heart" onClick={() => send('heart', null)}><Heart className="h-5 w-5" /></button>
+        <button type="button" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition hover:bg-line/50 ${panel === 'stickers' ? 'bg-accent2/10 text-accent2' : 'text-muted'}`} aria-label="Stickers" aria-pressed={panel === 'stickers'} onClick={() => setPanel(panel === 'stickers' ? null : 'stickers')}><Smile className="h-5 w-5" /></button>
         <input ref={fileInput} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={(e) => attach(e.target.files)} aria-hidden tabIndex={-1} />
-        <button type="button" className="btn-ghost px-2.5" aria-label="Attach photo or video" onClick={() => fileInput.current?.click()}><Paperclip className="h-5 w-5" /></button>
-        <button type="button" className={`btn-ghost px-2.5 ${recSeconds !== null ? 'border-red-500 text-red-500' : ''}`} aria-label={recSeconds !== null ? 'Stop and send voice note' : 'Record a voice note'} aria-pressed={recSeconds !== null} onClick={toggleRecord}>
+        <button type="button" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-line/50" aria-label="Attach photo or video" onClick={() => fileInput.current?.click()}><Paperclip className="h-5 w-5" /></button>
+        <button type="button" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition hover:bg-line/50 ${recSeconds !== null ? 'bg-red-500/10 text-red-500' : 'text-muted'}`} aria-label={recSeconds !== null ? 'Stop and send voice note' : 'Record a voice note'} aria-pressed={recSeconds !== null} onClick={toggleRecord}>
           {recSeconds !== null ? <><Square className="h-4 w-4 fill-current" /><span className="text-xs tabular-nums">{recSeconds}s</span></> : <Mic className="h-5 w-5" />}
         </button>
         <label className="sr-only" htmlFor="draft">Message</label>
-        <input id="draft" className="input" placeholder={editing ? 'Edit your message…' : 'Write something sweet…'} value={draft} maxLength={2000} onChange={(e) => onType(e.target.value)} autoComplete="off" />
-        <button className="btn-primary" aria-label={editing ? 'Save edit' : 'Send message'} disabled={!draft.trim() && !(editing && editing.kind === 'media')}><Send className="h-5 w-5" /></button>
+        <input id="draft" className="input min-w-0 flex-1 rounded-full bg-surface px-4 py-2.5" placeholder={editing ? 'Edit your message…' : 'Message'} value={draft} maxLength={2000} onChange={(e) => onType(e.target.value)} autoComplete="off" />
+        <button className="btn-primary h-10 w-10 shrink-0 rounded-full p-0" aria-label={editing ? 'Save edit' : 'Send message'} disabled={!draft.trim() && !(editing && editing.kind === 'media')}><Send className="h-5 w-5" /></button>
       </form>
       <div className="pointer-events-none absolute bottom-20 right-8" aria-hidden>
         {hearts.map((id) => <Heart key={id} className="heart-float absolute h-8 w-8 fill-accent text-accent" style={{ right: id % 60 }} />)}

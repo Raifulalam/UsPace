@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Bookmark, CornerUpLeft, Heart, Lock, Pencil, Pin, PinOff, Smile, Trash2, TriangleAlert } from 'lucide-react';
+import { Bookmark, Check, CheckCheck, CornerUpLeft, Heart, Lock, Pencil, Pin, PinOff, Smile, Trash2, TriangleAlert } from 'lucide-react';
 import { REACTIONS } from '@couples/space-core';
 import type { ChatMessage } from '@/lib/types';
 import MediaView from './MediaView';
@@ -22,7 +22,7 @@ export default function MessageBubble({ m, mine, quoted, replyMissing, reactions
   return (
     <li id={m.id ? `m-${m.id}` : undefined} className={`group flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div className="max-w-[82%]">
-        <div className={`rounded-3xl px-4 py-2 ${mine ? 'bg-accent text-white' : 'border border-line bg-surface'} ${m.state === 'sending' ? 'opacity-60' : ''} ${m.sticker ? '!bg-transparent !border-0 !px-1' : ''}`}>
+        <div className={`rounded-2xl px-3.5 py-2 ${mine ? 'rounded-br-md bg-accent text-white' : 'rounded-bl-md border border-line bg-surface'} ${m.state === 'sending' ? 'opacity-60' : ''} ${m.sticker ? '!bg-transparent !border-0 !px-1' : ''}`}>
           {m.pinned && <p className="mb-0.5 flex items-center gap-1 text-[10px] opacity-75"><Pin className="h-3 w-3" aria-hidden />Pinned</p>}
           {(quoted || replyMissing) && (
             <blockquote className="mb-1 rounded-xl border-l-2 border-current bg-black/10 px-2 py-1 text-xs opacity-90">
@@ -38,10 +38,15 @@ export default function MessageBubble({ m, mine, quoted, replyMissing, reactions
               {m.text ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : null}
             </>
           ))}
-          <p className={`mt-0.5 flex items-center justify-end gap-2 text-[10px] ${m.sticker ? 'text-muted' : 'opacity-70'}`}>
+          <p className={`mt-0.5 flex items-center justify-end gap-1.5 text-[10px] ${m.sticker ? 'text-muted' : mine ? 'text-white/75' : 'text-muted'}`}>
             {m.state === 'failed' && <button className="underline" onClick={onRetry}>Not sent — retry</button>}
             {m.editedAt && <span>edited</span>}
             {time}
+            {mine && m.state === 'ok' && (
+              <span role="img" aria-label={seen ? 'Seen by your partner' : 'Sent'} title={seen ? 'Seen' : 'Sent'} className={seen ? 'text-sky-200' : ''}>
+                {seen ? <CheckCheck className="h-3.5 w-3.5" aria-hidden /> : <Check className="h-3.5 w-3.5" aria-hidden />}
+              </span>
+            )}
           </p>
         </div>
 
@@ -53,8 +58,6 @@ export default function MessageBubble({ m, mine, quoted, replyMissing, reactions
             ))}
           </div>
         )}
-        {seen && <p className="mt-0.5 text-right text-[10px] text-muted" aria-label="Seen by your partner">Seen</p>}
-
         {actionable && (
           <div className={`mt-0.5 flex items-center gap-0.5 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100 ${mine ? 'justify-end' : ''}`}>
             {picker ? (
