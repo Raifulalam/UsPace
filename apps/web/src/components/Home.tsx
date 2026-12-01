@@ -95,7 +95,7 @@ export function RoomSettings({ couple, onSaved }: { couple: Couple; onSaved: () 
 
 type CallRow = { id: string; direction: 'outgoing' | 'incoming'; type: 'audio' | 'video'; status: string; startedAt: string; durationSec: number; reason: string | null };
 
-export function CallCard({ partnerName, visible }: { partnerName: string; visible: boolean }) {
+export function CallCard({ partnerName, visible, showActions = true }: { partnerName: string; visible: boolean; showActions?: boolean }) {
   const { start, busy, available } = useCalls();
   const [rows, setRows] = useState<CallRow[]>([]);
   const [minimized, setMinimized] = useState(false);
@@ -123,8 +123,10 @@ export function CallCard({ partnerName, visible }: { partnerName: string; visibl
       <div className={`flex items-center justify-between gap-2 ${minimized ? '' : 'mb-3'}`}>
         <h3 id="h-calls" className="font-semibold">Calls</h3>
         <div className="flex shrink-0 items-center gap-2">
-          <button className="btn-ghost px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('audio')}><Phone className="h-4 w-4" aria-hidden />Voice</button>
-          <button className="btn-primary px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('video')}><Video className="h-4 w-4" aria-hidden />Video</button>
+          {showActions && <>
+            <button className="btn-ghost px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('audio')}><Phone className="h-4 w-4" aria-hidden />Voice</button>
+            <button className="btn-primary px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('video')}><Video className="h-4 w-4" aria-hidden />Video</button>
+          </>}
           <button className="btn-ghost h-9 w-9 p-0" aria-label={minimized ? 'Expand call history' : 'Minimize call history'} aria-expanded={!minimized} aria-controls="call-history-list" onClick={() => setMinimized((value) => !value)}>
             {minimized ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronUp className="h-4 w-4" aria-hidden />}
           </button>

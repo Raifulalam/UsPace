@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Clock, Heart, Lock, Mic, MoreVertical, Paperclip, Pin, Search, Send, Smile, Square, X } from 'lucide-react';
+import { Clock, Heart, History, Lock, Mic, MoreVertical, Paperclip, Phone, Pin, Search, Send, Smile, Square, Video, X } from 'lucide-react';
 import { matchesQuery, mediaIdsOf, memoryTypeFor, validateMemoryPayload, type Descriptor } from '@couples/media-core';
 import { STICKERS, TTL_OPTIONS, formatRelative, groupByDay, lastSeenMessageId } from '@couples/space-core';
 import { api, ApiError, tryRefresh } from '@/lib/api';
@@ -11,6 +11,7 @@ import { MediaError, friendly, prepareFile, startRecording, type Recording } fro
 import { Avatar } from './Avatar';
 import MessageBubble, { type ReactionChip } from './MessageBubble';
 import { CallCard, RoomSettings } from './Home';
+import { useCalls } from './CallLayer';
 
 type Kind = 'text' | 'heart' | 'sticker';
 type Pending = { clientMsgId: string; kind: Kind; text: string | null; sticker?: string; replyTo?: string; createdAt: string; failed: boolean };
@@ -37,6 +38,7 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
   const [query, setQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [showCallHistory, setShowCallHistory] = useState(false);
   const [panel, setPanel] = useState<null | 'stickers' | 'timer' | 'pins'>(null);
   const [conn, setConn] = useState<'connecting' | 'online' | 'offline'>('connecting');
   const [partnerTyping, setPartnerTyping] = useState(false);
@@ -65,6 +67,7 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
   const partner = couple.members.find((m) => m.id !== user.id);
   const partnerName = partner?.displayName ?? partner?.username ?? 'your partner';
   const tzOffset = -new Date().getTimezoneOffset();
+  const { start: startCall, busy: callBusy, available: callAvailable } = useCalls();
 
   // ---------- data ----------
   const commit = useCallback((m: WireMessage) => {
@@ -327,16 +330,20 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
           </div>
         </div>
         <div className="flex items-center gap-1">
-          {pinnedMsgs.length > 0 && <button className="btn-ghost px-2 py-1" aria-label={`${pinnedMsgs.length} pinned messages`} onClick={() => setPanel(panel === 'pins' ? null : 'pins')}><Pin className="h-3.5 w-3.5" aria-hidden />{pinnedMsgs.length}</button>}
-          <button className={`btn-ghost px-2 py-1 ${couple.messageTtlSec ? 'border-accent2' : ''}`} aria-label={`Disappearing messages: ${ttlLabel}`} onClick={() => setPanel(panel === 'timer' ? null : 'timer')}><Clock className="h-3.5 w-3.5" aria-hidden />{couple.messageTtlSec ? ttlLabel : ''}</button>
-          <button className="btn-ghost px-2 py-1" aria-label="Search messages" aria-pressed={showSearch} onClick={() => { setShowSearch((v) => !v); setQuery(''); }}><Search className="h-3.5 w-3.5" /></button>
-          <button className="btn-ghost px-2 py-1" aria-label="More chat options" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}><MoreVertical className="h-3.5 w-3.5" /></button>
+          <button className="btn-ghost h-9 w-9 p-0" aria-label="Start voice call" disabled={!callAvailable || callBusy} onClick={() => startCall('audio')}><Phone className="h-4 w-4" aria-hidden /></button>
+          <button className="btn-ghost h-9 w-9 p-0" aria-label="Start video call" disabled={!callAvailable || callBusy} onClick={() => startCall('video')}><Video className="h-4 w-4" aria-hidden /></button>
+          <button className="btn-ghost h-9 w-9 p-0" aria-label="Search messages" aria-pressed={showSearch} onClick={() => { setShowSearch((v) => !v); setQuery(''); }}><Search className="h-4 w-4" aria-hidden /></button>
+          <button className={`btn-ghost h-9 w-9 p-0 ${showCallHistory ? 'border-accent2 bg-accent2/10' : ''}`} aria-label="Call history" aria-expanded={showCallHistory} onClick={() => { setShowCallHistory((v) => !v); setShowMore(false); }}><History className="h-4 w-4" aria-hidden /></button>
+          <button className="btn-ghost h-9 w-9 p-0" aria-label="More chat options" aria-expanded={showMore} onClick={() => { setShowMore((v) => !v); setShowCallHistory(false); }}><MoreVertical className="h-4 w-4" aria-hidden /></button>
         </div>
       </div>
 
-      <CallCard partnerName={partnerName} visible={visible} />
       {showMore && (
-        <div className="grid gap-3" role="menu" aria-label="Chat options">
+        <div className="card absolute right-3 top-14 z-40 grid max-h-[70vh] w-[calc(100%-1.5rem)] max-w-sm gap-3 overflow-y-auto p-3" aria-label="Chat options">
+          <div className="flex gap-2">
+            <button className="btn-ghost flex-1 px-2 text-sm" aria-label={`${pinnedMsgs.length} pinned messages`} onClick={() => { setPanel(panel === 'pins' ? null : 'pins'); setShowMore(false); }}><Pin className="h-4 w-4" aria-hidden />Pinned{pinnedMsgs.length > 0 ? ` · ${pinnedMsgs.length}` : ''}</button>
+            <button className={`btn-ghost flex-1 px-2 text-sm ${couple.messageTtlSec ? 'border-accent2' : ''}`} aria-label={`Disappearing messages: ${ttlLabel}`} onClick={() => { setPanel(panel === 'timer' ? null : 'timer'); setShowMore(false); }}><Clock className="h-4 w-4" aria-hidden />{couple.messageTtlSec ? ttlLabel : 'Timer'}</button>
+          </div>
           <section className="card" aria-labelledby="h-act">
             <h3 id="h-act" className="mb-2 font-medium">Recent activity</h3>
             {messages.length === 0 ? <p className="text-sm text-muted">No conversation activity yet.</p> : (
@@ -344,6 +351,11 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
             )}
           </section>
           <RoomSettings couple={couple} onSaved={onCoupleChanged} />
+        </div>
+      )}
+      {showCallHistory && (
+        <div className="absolute right-3 top-14 z-40 w-[calc(100%-1.5rem)] max-w-sm">
+          <CallCard partnerName={partnerName} visible showActions={false} />
         </div>
       )}
 
