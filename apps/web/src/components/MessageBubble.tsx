@@ -22,7 +22,7 @@ export default function MessageBubble({ m, mine, quoted, replyMissing, reactions
   return (
     <li id={m.id ? `m-${m.id}` : undefined} className={`group flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div className="max-w-[82%]">
-        <div className={`rounded-3xl px-4 py-2 ${mine ? 'bg-gradient-to-r from-accent to-accent2 text-white' : 'border border-line bg-surface'} ${m.state === 'sending' ? 'opacity-60' : ''} ${m.sticker ? '!bg-transparent !border-0 !px-1' : ''}`}>
+        <div className={`rounded-3xl px-4 py-2 ${mine ? 'bg-accent text-white' : 'border border-line bg-surface'} ${m.state === 'sending' ? 'opacity-60' : ''} ${m.sticker ? '!bg-transparent !border-0 !px-1' : ''}`}>
           {m.pinned && <p className="mb-0.5 flex items-center gap-1 text-[10px] opacity-75"><Pin className="h-3 w-3" aria-hidden />Pinned</p>}
           {(quoted || replyMissing) && (
             <blockquote className="mb-1 rounded-xl border-l-2 border-current bg-black/10 px-2 py-1 text-xs opacity-90">

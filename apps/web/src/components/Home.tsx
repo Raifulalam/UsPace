@@ -15,9 +15,9 @@ type Props = {
 };
 
 const THEMES = [
-  { id: 'rose', label: 'Rose', swatch: 'linear-gradient(135deg,#ec4899,#8b5cf6)' },
-  { id: 'lavender', label: 'Lavender', swatch: 'linear-gradient(135deg,#a855f7,#6366f1)' },
-  { id: 'midnight', label: 'Midnight', swatch: 'linear-gradient(135deg,#0b1030,#38bdf8)' },
+  { id: 'rose', label: 'Rose', swatch: '#ec4899' },
+  { id: 'lavender', label: 'Lavender', swatch: '#a855f7' },
+  { id: 'midnight', label: 'Midnight', swatch: '#0b1030' },
 ] as const;
 
 export default function Home({ user, couple }: Props) {

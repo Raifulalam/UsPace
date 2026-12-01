@@ -159,7 +159,7 @@ export default function Memories({ user, e2ee, keyTick, keyVersion, visible }: P
         {albumFilter && <button className="btn-ghost px-3 py-1.5 text-sm" onClick={deleteAlbum}>Delete album</button>}
         {usage && (
           <div className="ml-auto min-w-[140px] text-xs text-muted" aria-label="Storage used">
-            <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full bg-gradient-to-r from-accent to-accent2" style={{ width: `${pct}%` }} /></div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full bg-accent" style={{ width: `${pct}%` }} /></div>
             {formatBytes(usage.used)} of {formatBytes(usage.quota)}
           </div>
         )}

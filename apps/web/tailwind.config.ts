@@ -7,7 +7,7 @@ const config: Config = {
     extend: {
       colors: { bg: v('bg'), surface: v('surface'), ink: v('ink'), muted: v('muted'), accent: v('accent'), accent2: v('accent2'), line: v('line') },
       fontFamily: { sans: ['ui-rounded', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
-      boxShadow: { soft: '0 10px 40px -12px rgb(var(--accent2) / 0.35)' },
+      boxShadow: { soft: '0 2px 8px rgb(0 0 0 / 0.08)' },
     },
   },
   plugins: [],

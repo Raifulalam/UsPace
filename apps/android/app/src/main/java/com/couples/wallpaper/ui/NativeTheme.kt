@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 private val LightColors = lightColorScheme(
     primary = Color(0xFF7C3AED),
     secondary = Color(0xFF8B5CF6),
-    background = Color(0xFFF8F4FF),
+    background = Color(0xFFF0F2F5),
     surface = Color.White,
 )
 
