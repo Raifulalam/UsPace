@@ -1,9 +1,10 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Heart, MessageCircle, Send, Trash2, Video } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Heart, Home as HomeIcon, MessageCircle, Plus, Send, Trash2, UserRound, Video } from 'lucide-react';
 import { api, API_BASE, ApiError, fetchResponse, getToken, tryRefresh } from '@/lib/api';
 import { friendly } from '@/lib/mediaClient';
 import type { Couple, User } from '@/lib/types';
+import { Avatar } from './Avatar';
 
 type PostKind = 'post' | 'reel' | 'wish' | 'announcement';
 type Post = {
@@ -31,6 +32,11 @@ const kinds: { id: 'all' | PostKind; label: string }[] = [
 ];
 const postLabels: Record<PostKind, string> = { post: 'Post', reel: 'Reel', wish: 'Wish', announcement: 'Announcement' };
 const errorText = (error: unknown) => friendly(error);
+
+function UserAvatar({ name, size = 'md', ring = false }: { name: string; size?: 'sm' | 'md' | 'lg'; ring?: boolean }) {
+  const pixels = size === 'sm' ? 36 : size === 'lg' ? 56 : 44;
+  return <span className={`inline-grid shrink-0 rounded-full ${ring ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''}`}><Avatar name={name} size={pixels} /></span>;
+}
 
 async function uploadSocialMedia(file: File, mime: string) {
   const { asset } = await api<{ asset: { id: string } }>('/social/media', {
@@ -148,11 +154,14 @@ function PostCard({ post, user, onChanged }: { post: Post; user: User; onChanged
   };
 
   return (
-    <article className="card grid gap-3" aria-label={`${postLabels[post.kind]} by ${post.author.displayName}`}>
+    <article id={`post-${post.id}`} className="card grid gap-3 overflow-hidden" aria-label={`${postLabels[post.kind]} by ${post.author.displayName}`}>
       <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium">{post.author.displayName}</p>
-          <p className="text-xs text-muted">@{post.author.username} · {new Date(post.createdAt).toLocaleString()}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <UserAvatar name={post.author.displayName} size="sm" />
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{post.author.displayName}</p>
+            <p className="truncate text-xs text-muted">@{post.author.username} · {new Date(post.createdAt).toLocaleString()}</p>
+          </div>
         </div>
         <span className="shrink-0 rounded-full bg-accent2/10 px-2.5 py-1 text-xs text-accent2">{postLabels[post.kind]}</span>
       </header>
@@ -187,7 +196,7 @@ function PostCard({ post, user, onChanged }: { post: Post; user: User; onChanged
   );
 }
 
-export default function SocialFeed({ user, couple }: { user: User; couple: Couple | null }) {
+export default function SocialFeed({ user, couple, onOpenSpace }: { user: User; couple: Couple | null; onOpenSpace: () => void }) {
   const [filter, setFilter] = useState<'all' | PostKind>('all');
   const [posts, setPosts] = useState<Post[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -206,6 +215,17 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
   const [inbox, setInbox] = useState<JoinMessage[]>([]);
   const [sent, setSent] = useState<JoinMessage[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+
+  const peopleSharing = useMemo(() => {
+    const seen = new Set<string>();
+    return posts.filter((post) => post.author.id !== user.id).filter((post) => {
+      if (seen.has(post.author.id)) return false;
+      seen.add(post.author.id);
+      return true;
+    });
+  }, [posts, user.id]);
 
   const loadFeed = useCallback(async (nextOffset = 0, append = false) => {
     setFeedErr(null);
@@ -256,6 +276,7 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
       await api('/social/posts', { method: 'POST', body: { kind, text: text.trim(), ...(mediaId ? { mediaId } : {}) } });
       setText(''); setFile(null);
       if (fileInput.current) fileInput.current.value = '';
+      setComposerOpen(false);
       await loadFeed();
     } catch (error) {
       let message = errorText(error);
@@ -288,73 +309,147 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
   };
 
   const mediaAccept = kind === 'reel' ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp';
+  const openComposer = () => {
+    setComposerOpen(true);
+    requestAnimationFrame(() => composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
+  const scrollToPost = (postId: string) => document.getElementById(`post-${postId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   return (
-    <main className="mx-auto grid w-full max-w-2xl gap-5 px-3 pb-12 sm:px-6">
-      <section className="card grid gap-3" aria-labelledby="social-title">
-        <div className="flex items-center gap-2"><Heart className="h-5 w-5 fill-accent text-accent" aria-hidden /><h2 id="social-title" className="text-xl font-semibold">Community</h2></div>
-        <p className="text-sm text-muted">Share moments and connect. You can use the feed whether or not you have a couple.</p>
-        <form className="grid gap-3" onSubmit={submitPost}>
-          <label className="label" htmlFor="post-kind">Create</label>
-          <select id="post-kind" className="input" value={kind} disabled={busy} onChange={(event) => { setKind(event.target.value as PostKind); setFile(null); if (fileInput.current) fileInput.current.value = ''; }}>
-            {(['post', 'reel', 'wish', 'announcement'] as PostKind[]).map((value) => <option key={value} value={value}>{postLabels[value]}</option>)}
-          </select>
-          <label className="sr-only" htmlFor="post-text">Write your {postLabels[kind].toLowerCase()}</label>
-          <textarea id="post-text" className="input" rows={3} maxLength={2000} required placeholder={kind === 'wish' ? 'Share a wish…' : kind === 'announcement' ? 'Share an announcement…' : kind === 'reel' ? 'Caption your reel…' : 'What would you like to share?'} value={text} onChange={(event) => setText(event.target.value)} />
-          {(kind === 'reel' || kind === 'post') && (
+    <>
+      <main className="mx-auto grid w-full max-w-6xl gap-6 px-3 pb-28 pt-4 sm:px-6 lg:grid-cols-[minmax(0,640px)_300px] lg:justify-center lg:pb-10">
+        <div className="grid min-w-0 content-start gap-4">
+          <section className="flex items-center justify-between gap-3 px-1" aria-labelledby="social-title">
             <div>
-              <label className="label" htmlFor="post-media">{kind === 'reel' ? 'Video (MP4 or WebM, up to 30 MB)' : 'Photo (JPEG, PNG or WebP, up to 30 MB; optional)'}</label>
-              <input ref={fileInput} id="post-media" className="input" type="file" accept={mediaAccept} required={kind === 'reel'} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent2">Your community</p>
+              <h2 id="social-title" className="text-2xl font-semibold tracking-tight">Moments</h2>
+              <p className="text-sm text-muted">Little things are worth sharing.</p>
             </div>
-          )}
-          {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
-          {notice && <p role="status" className="text-sm text-accent2">{notice}</p>}
-          <button className="btn-primary" disabled={busy || !text.trim() || (kind === 'reel' && !file)}>{busy ? 'Sharing…' : <><Send className="h-4 w-4" aria-hidden />Share {postLabels[kind].toLowerCase()}</>}</button>
-        </form>
-      </section>
+            <button type="button" className="btn-primary shrink-0 rounded-full px-4" onClick={openComposer}><Plus className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Create</span><span className="sr-only sm:hidden">Create a post</span></button>
+          </section>
 
-      <section className="grid gap-3" aria-label="Social feed">
-        <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Feed filters">
-          {kinds.map((item) => <button key={item.id} className={`btn-ghost shrink-0 px-3 py-1.5 ${filter === item.id ? 'border-accent2 bg-accent2/10' : ''}`} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.id === 'reel' && <Video className="h-4 w-4" aria-hidden />}{item.label}</button>)}
-        </nav>
-        {feedErr && <p role="alert" className="card text-sm text-red-500">{feedErr} <button className="ml-2 underline" onClick={() => void loadFeed()}>Retry</button></p>}
-        {posts.length === 0 && !feedErr
-          ? <p className="card text-center text-sm text-muted">Nothing here yet. Be the first to share something.</p>
-          : posts.map((post) => <PostCard key={post.id} post={post} user={user} onChanged={() => void loadFeed(0)} />)}
-        {hasMore && <button className="btn-ghost" onClick={() => void loadFeed(offset + 30, true)}>Load more</button>}
-      </section>
+          <section className="card grid gap-3" aria-label="Create a community post">
+            <div ref={composerRef}>
+              {!composerOpen ? (
+                <div className="flex items-center gap-3">
+                  <UserAvatar name={user.displayName || user.username} />
+                  <button type="button" className="input flex-1 text-left text-muted" onClick={() => setComposerOpen(true)}>Share a moment with everyone…</button>
+                  <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent2/10 text-accent2" aria-label="Open post creator" onClick={() => setComposerOpen(true)}><Plus className="h-5 w-5" aria-hidden /></button>
+                </div>
+              ) : (
+                <>
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="font-semibold">Create a post</h3>
+                    <button type="button" className="text-sm text-muted underline" onClick={() => setComposerOpen(false)}>Close</button>
+                  </div>
+                  <form className="grid gap-3" onSubmit={submitPost}>
+                    <label className="sr-only" htmlFor="post-kind">Post type</label>
+                    <select id="post-kind" className="input" value={kind} disabled={busy} onChange={(event) => { setKind(event.target.value as PostKind); setFile(null); if (fileInput.current) fileInput.current.value = ''; }}>
+                      {(['post', 'reel', 'wish', 'announcement'] as PostKind[]).map((value) => <option key={value} value={value}>{postLabels[value]}</option>)}
+                    </select>
+                    <label className="sr-only" htmlFor="post-text">Write your {postLabels[kind].toLowerCase()}</label>
+                    <textarea id="post-text" className="input" rows={3} maxLength={2000} required placeholder={kind === 'wish' ? 'Share a wish…' : kind === 'announcement' ? 'Share an announcement…' : kind === 'reel' ? 'Caption your reel…' : 'What would you like to share?'} value={text} onChange={(event) => setText(event.target.value)} />
+                    {(kind === 'reel' || kind === 'post') && (
+                      <div>
+                        <label className="label" htmlFor="post-media">{kind === 'reel' ? 'Video (MP4 or WebM, up to 30 MB)' : 'Photo (JPEG, PNG or WebP, up to 30 MB; optional)'}</label>
+                        <input ref={fileInput} id="post-media" className="input" type="file" accept={mediaAccept} required={kind === 'reel'} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+                      </div>
+                    )}
+                    {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
+                    {notice && <p role="status" className="text-sm text-accent2">{notice}</p>}
+                    <button className="btn-primary" disabled={busy || !text.trim() || (kind === 'reel' && !file)}>{busy ? 'Sharing…' : <><Send className="h-4 w-4" aria-hidden />Share {postLabels[kind].toLowerCase()}</>}</button>
+                  </form>
+                </>
+              )}
+            </div>
+            {err && !composerOpen && <p role="alert" className="text-sm text-red-500">{err}</p>}
+            {notice && !composerOpen && <p role="status" className="text-sm text-accent2">{notice}</p>}
+          </section>
 
-      {couple?.status === 'active' && couple.members.length === 2 ? (
-        <section className="card grid gap-3" aria-labelledby="anonymous-inbox">
-          <h2 id="anonymous-inbox" className="font-medium">Anonymous join-interest messages</h2>
-          <p className="text-sm text-muted">People can send your couple a message, but it never adds anyone to your room. You can turn messages off in Room settings.</p>
-          {!couple.acceptJoinMessages && <p className="text-sm text-muted">Your couple is not accepting new messages.</p>}
-          {requestErr && <p role="alert" className="text-sm text-red-500">{requestErr} <button className="ml-2 underline" onClick={() => void loadRequests()}>Retry</button></p>}
-          {inbox.length === 0 && !requestErr ? <p className="text-sm text-muted">No messages yet.</p> : inbox.map((message) => (
-            <article key={message.id} className="rounded-xl border border-line p-3">
-              <div className="flex items-start justify-between gap-2"><p className="text-xs text-muted">Anonymous · {new Date(message.createdAt).toLocaleString()}</p><button className="text-xs text-muted underline" disabled={busy} onClick={() => void deleteInboxMessage(message.id)}>Remove</button></div>
-              <p className="mt-2 whitespace-pre-wrap">{message.text}</p>
-            </article>
-          ))}
-        </section>
-      ) : couple ? null : (
-        <section className="card grid gap-3" aria-labelledby="join-couple">
-          <h2 id="join-couple" className="font-medium">Send an anonymous join-interest message</h2>
-          <p className="text-sm text-muted">Your username is not shown to the couple. This is an inquiry only and does not add you to their room.</p>
-          {requestErr && <p role="alert" className="text-sm text-red-500">{requestErr} <button className="ml-2 underline" onClick={() => void loadRequests()}>Retry</button></p>}
-          {couples.length === 0 && !requestErr ? <p className="text-sm text-muted">No couples are accepting messages right now.</p> : couples.length > 0 && (
-            <form className="grid gap-3" onSubmit={sendJoinMessage}>
-              <label className="label" htmlFor="target-couple">Choose a couple</label>
-              <select id="target-couple" className="input" value={selectedCouple} onChange={(event) => setSelectedCouple(event.target.value)}>
-                {couples.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-              <label className="label" htmlFor="join-text">Message</label>
-              <textarea id="join-text" className="input" rows={3} maxLength={1000} required value={joinText} onChange={(event) => setJoinText(event.target.value)} />
-              <button className="btn-ghost" disabled={busy || !joinText.trim()}><Send className="h-4 w-4" aria-hidden />Send anonymously</button>
-            </form>
+          <section className="card grid gap-3" aria-label="People sharing">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold">People sharing</h3>
+              <span className="text-xs text-muted">From the community</span>
+            </div>
+            <div className="flex gap-5 overflow-x-auto pb-1">
+              <button type="button" className="grid w-14 shrink-0 justify-items-center gap-2 text-center" onClick={openComposer}>
+                <span className="relative"><UserAvatar name={user.displayName || user.username} size="lg" /><span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border-2 border-surface bg-accent text-white"><Plus className="h-3 w-3" aria-hidden /></span></span>
+                <span className="w-full truncate text-xs">Share yours</span>
+              </button>
+              {peopleSharing.map((post) => (
+                <button key={post.author.id} type="button" className="grid w-14 shrink-0 justify-items-center gap-2 text-center" onClick={() => scrollToPost(post.id)} aria-label={`Jump to ${post.author.displayName}'s latest post`}>
+                  <UserAvatar name={post.author.displayName} size="lg" ring />
+                  <span className="w-full truncate text-xs">{post.author.displayName}</span>
+                </button>
+              ))}
+              {peopleSharing.length === 0 && <p className="self-center text-sm text-muted">New faces will appear here as people post.</p>}
+            </div>
+          </section>
+
+          <section className="grid gap-4" aria-label="Social feed">
+            <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Feed filters">
+              {kinds.map((item) => <button key={item.id} className={`btn-ghost shrink-0 rounded-full px-4 py-2 ${filter === item.id ? 'border-accent2 bg-accent2/10 text-accent2' : 'bg-surface'}`} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.id === 'reel' && <Video className="h-4 w-4" aria-hidden />}{item.label}</button>)}
+            </nav>
+            {feedErr && <p role="alert" className="card text-sm text-red-500">{feedErr} <button className="ml-2 underline" onClick={() => void loadFeed()}>Retry</button></p>}
+            {posts.length === 0 && !feedErr
+              ? <p className="card text-center text-sm text-muted">Nothing here yet. Be the first to share something.</p>
+              : posts.map((post) => <PostCard key={post.id} post={post} user={user} onChanged={() => void loadFeed(0)} />)}
+            {hasMore && <button className="btn-ghost bg-surface" onClick={() => void loadFeed(offset + 30, true)}>Load more</button>}
+          </section>
+
+          {couple?.status === 'active' && couple.members.length === 2 ? (
+            <section className="card grid gap-3" aria-labelledby="anonymous-inbox">
+              <h2 id="anonymous-inbox" className="font-medium">Anonymous join-interest messages</h2>
+              <p className="text-sm text-muted">People can send your couple a message, but it never adds anyone to your room. You can turn messages off in Room settings.</p>
+              {!couple.acceptJoinMessages && <p className="text-sm text-muted">Your couple is not accepting new messages.</p>}
+              {requestErr && <p role="alert" className="text-sm text-red-500">{requestErr} <button className="ml-2 underline" onClick={() => void loadRequests()}>Retry</button></p>}
+              {inbox.length === 0 && !requestErr ? <p className="text-sm text-muted">No messages yet.</p> : inbox.map((message) => (
+                <article key={message.id} className="rounded-xl border border-line p-3">
+                  <div className="flex items-start justify-between gap-2"><p className="text-xs text-muted">Anonymous · {new Date(message.createdAt).toLocaleString()}</p><button className="text-xs text-muted underline" disabled={busy} onClick={() => void deleteInboxMessage(message.id)}>Remove</button></div>
+                  <p className="mt-2 whitespace-pre-wrap">{message.text}</p>
+                </article>
+              ))}
+            </section>
+          ) : couple ? null : (
+            <section className="card grid gap-3" aria-labelledby="join-couple">
+              <h2 id="join-couple" className="font-medium">Send an anonymous join-interest message</h2>
+              <p className="text-sm text-muted">Your username is not shown to the couple. This is an inquiry only and does not add you to their room.</p>
+              {requestErr && <p role="alert" className="text-sm text-red-500">{requestErr} <button className="ml-2 underline" onClick={() => void loadRequests()}>Retry</button></p>}
+              {couples.length === 0 && !requestErr ? <p className="text-sm text-muted">No couples are accepting messages right now.</p> : couples.length > 0 && (
+                <form className="grid gap-3" onSubmit={sendJoinMessage}>
+                  <label className="label" htmlFor="target-couple">Choose a couple</label>
+                  <select id="target-couple" className="input" value={selectedCouple} onChange={(event) => setSelectedCouple(event.target.value)}>
+                    {couples.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                  <label className="label" htmlFor="join-text">Message</label>
+                  <textarea id="join-text" className="input" rows={3} maxLength={1000} required value={joinText} onChange={(event) => setJoinText(event.target.value)} />
+                  <button className="btn-ghost" disabled={busy || !joinText.trim()}><Send className="h-4 w-4" aria-hidden />Send anonymously</button>
+                </form>
+              )}
+              {sent.length > 0 && <div className="grid gap-2 border-t border-line pt-3"><h3 className="text-sm font-medium">Messages you sent</h3>{sent.map((message) => <p key={message.id} className="text-sm text-muted"><strong>{message.coupleName}:</strong> {message.text}</p>)}</div>}
+            </section>
           )}
-          {sent.length > 0 && <div className="grid gap-2 border-t border-line pt-3"><h3 className="text-sm font-medium">Messages you sent</h3>{sent.map((message) => <p key={message.id} className="text-sm text-muted"><strong>{message.coupleName}:</strong> {message.text}</p>)}</div>}
-        </section>
-      )}
-    </main>
+        </div>
+
+        <aside className="hidden space-y-4 lg:sticky lg:top-4 lg:block lg:self-start">
+          <section className="card grid justify-items-center gap-2 text-center">
+            <UserAvatar name={user.displayName || user.username} size="lg" />
+            <div><p className="font-semibold">{user.displayName || user.username}</p><p className="text-sm text-muted">@{user.username}</p></div>
+            <p className="text-sm text-muted">Share posts, reels, wishes, and announcements with the community.</p>
+            <button type="button" className="btn-ghost w-full" onClick={openComposer}><Plus className="h-4 w-4" aria-hidden />Create a post</button>
+          </section>
+          <section className="card grid gap-3">
+            <div><p className="font-semibold">Your private space</p><p className="mt-1 text-sm text-muted">Chat, share memories, and make something together.</p></div>
+            <button type="button" className="btn-primary w-full" onClick={onOpenSpace}>Open Our Space</button>
+          </section>
+          {couple?.status === 'active' && couple.members.length === 2 && <p className="px-2 text-xs leading-5 text-muted">Your community posts are public to signed-in users. Private couple messages stay in Our Space.</p>}
+        </aside>
+      </main>
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface/95 px-2 pt-2 shadow-soft backdrop-blur md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Main navigation">
+        <button type="button" className={`grid justify-items-center gap-1 py-1 text-xs ${filter === 'all' ? 'text-accent2' : 'text-muted'}`} aria-current={filter === 'all' ? 'page' : undefined} onClick={() => { setFilter('all'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
+        <button type="button" className={`grid justify-items-center gap-1 py-1 text-xs ${filter === 'reel' ? 'text-accent2' : 'text-muted'}`} aria-pressed={filter === 'reel'} onClick={() => { setFilter('reel'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Video className="h-5 w-5" aria-hidden />Reels</button>
+        <button type="button" className="grid justify-items-center gap-1 py-1 text-xs text-muted" onClick={openComposer}><Plus className="h-5 w-5" aria-hidden />Create</button>
+        <button type="button" className="grid justify-items-center gap-1 py-1 text-xs text-muted" onClick={onOpenSpace}><UserRound className="h-5 w-5" aria-hidden />Our Space</button>
+      </nav>
+    </>
   );
 }

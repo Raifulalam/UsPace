@@ -93,7 +93,7 @@ export default function Space() {
 
   const settings = showSettings ? <Settings hasPartner={couple?.status === 'active'} onClose={() => setShowSettings(false)} /> : null;
   if (section === 'social') {
-    return <>{header('Community')}<SocialFeed user={user} couple={couple ?? null} />{settings}</>;
+    return <>{header('Community')}<SocialFeed user={user} couple={couple ?? null} onOpenSpace={() => setSection('space')} />{settings}</>;
   }
   if (couple?.status === 'suspended') {
     return (
