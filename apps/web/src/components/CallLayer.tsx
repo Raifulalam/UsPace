@@ -28,24 +28,29 @@ function Stream({ stream, muted, mirror, className, label }: { stream: MediaStre
  */
 export default function CallProvider({ user, couple, e2ee, keyVersion, children }: { user: User; couple: Couple; e2ee: E2EE; keyVersion: number; children: ReactNode }) {
   const [mgr, setMgr] = useState<CallManager | null>(null);
+  const [connected, setConnected] = useState(false);
   const kv = useRef(keyVersion);
   kv.current = keyVersion;
 
   useEffect(() => {
     const socket = connectSocket();
-    socket.on('connect', () => socket.emit('couple:join', () => {})); // every (re)connect joins the room again
+    const onConnect = () => { setConnected(true); socket.emit('couple:join', () => {}); }; // every (re)connect joins the room again
+    const onDisconnect = () => setConnected(false);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    if (socket.connected) onConnect();
     const m = new CallManager({ socket, e2ee, userId: user.id, getKeyVersion: () => kv.current });
     setMgr(m);
-    return () => { m.dispose(); socket.removeAllListeners(); socket.disconnect(); setMgr(null); };
+    return () => { m.dispose(); socket.removeAllListeners(); socket.disconnect(); setMgr(null); setConnected(false); };
   }, [e2ee, user.id]);
 
   const state = useSyncExternalStore(mgr?.subscribe ?? noopSubscribe, mgr?.getSnapshot ?? idle, idle);
   const partner = couple.members.find((m) => m.id !== user.id);
   const partnerName = partner?.displayName ?? partner?.username ?? 'your partner';
   const controls: Controls = {
-    start: (t) => { void mgr?.start(t); },
+    start: (t) => { if (connected) void mgr?.start(t); },
     busy: state.phase !== 'idle' && state.phase !== 'ended',
-    available: Boolean(mgr),
+    available: Boolean(mgr && connected),
   };
 
   return (

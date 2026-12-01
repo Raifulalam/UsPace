@@ -104,6 +104,22 @@ test('an offline partner gets a missed call instead of a ring', async () => {
   expect(await CallHistory.countDocuments({ active: true, coupleId: (await Couple.findOne({ members: c.a.user.id }))._id })).toBe(0);
 });
 
+test('online partners can call without joining the couple room', async () => {
+  const c = await makeCouple(app);
+  c.sa = await open(c.a.token);
+  c.sb = await open(c.b.token);
+  const callId = uuid();
+  const incoming = waitFor(c.sb, 'call:incoming');
+
+  expect(await emit(c.sa, 'call:start', { callId, type: 'audio' })).toMatchObject({ ok: true, state: 'ringing' });
+  expect(await incoming).toEqual({ callId, type: 'audio', from: c.a.user.id });
+  expect(await emit(c.sb, 'call:answer', { callId })).toMatchObject({ ok: true });
+
+  const ended = waitFor(c.sa, 'call:ended');
+  expect(await emit(c.sb, 'call:end', { callId })).toMatchObject({ ok: true });
+  expect(await ended).toMatchObject({ callId, reason: 'hangup' });
+});
+
 test('reject, cancel and no-answer all end the call cleanly and free the room', async () => {
   const { a, b, sa, sb, A } = await online();
   let id = uuid();

@@ -9,7 +9,7 @@ const Couple = require('../models/Couple');
 const Block = require('../models/Block');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
-const { getStorage } = require('../storage');
+const { getStorage, createSocialMediaStorageKey } = require('../storage');
 const safety = require('./safetyService');
 
 const DAY = 86400000;
@@ -252,7 +252,7 @@ async function createMediaAsset(user, { mime, sizeBytes }) {
       ownerId: user._id,
       mime,
       sizeBytes,
-      storageKey: `${user.id}/${id}`,
+      storageKey: createSocialMediaStorageKey(user.id, id, mime),
     });
     return { id: asset.id, mime: asset.mime, sizeBytes: asset.sizeBytes };
   } catch (error) {
@@ -284,7 +284,9 @@ async function uploadMedia(user, id, req) {
     if (error.code === 'SIZE_EXCEEDED' || error.code === 'SIZE_MISMATCH') {
       throw new AppError(400, 'SIZE_MISMATCH', 'Upload size does not match the reservation');
     }
-    throw new AppError(499, 'UPLOAD_ABORTED', 'Upload interrupted');
+    if (req.aborted) throw new AppError(499, 'UPLOAD_ABORTED', 'Upload interrupted');
+    console.error('Social media storage upload failed', { code: error.code, httpCode: error.http_code });
+    throw new AppError(503, 'MEDIA_STORAGE_UNAVAILABLE', 'Could not save your media right now. Please try again.');
   }
   const stream = getStorage().createReadStream(asset.storageKey);
   let valid = false;

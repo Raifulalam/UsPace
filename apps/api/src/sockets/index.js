@@ -46,6 +46,20 @@ async function ensureMember(socket) {
   return true;
 }
 
+async function ensureCallMember(socket) {
+  const { callCoupleId, callVerifiedAt } = socket.data;
+  if (callCoupleId && Date.now() - callVerifiedAt < RECHECK_MS) return socket.data.user;
+  const fresh = await User.findById(socket.data.user.id).select('coupleId status');
+  const couple = fresh?.status === 'active' && fresh.coupleId
+    ? await Couple.findOne({ _id: fresh.coupleId, members: socket.data.user._id, status: 'active' }).select('_id')
+    : null;
+  if (!couple) return null;
+  socket.data.user.coupleId = fresh.coupleId;
+  socket.data.callCoupleId = String(couple._id);
+  socket.data.callVerifiedAt = Date.now();
+  return socket.data.user;
+}
+
 function attachSockets(httpServer) {
   const origins = [config.CLIENT_ORIGIN, config.ADMIN_ORIGIN, ...config.ADDITIONAL_CLIENT_ORIGINS];
   const io = new Server(httpServer, { cors: { origin: origins, credentials: true } });
@@ -174,8 +188,9 @@ function attachSockets(httpServer) {
       if (!p.success) return reply({ ok: false, error: 'VALIDATION_ERROR' });
       try {
         if ((await settings.get()).features.calls === false) return reply({ ok: false, error: 'FEATURE_DISABLED' });
-        if (!(await ensureMember(socket))) return reply({ ok: false, error: 'NO_ACTIVE_COUPLE' });
-        reply({ ok: true, ...(await run(socket.data.user, p.data)) });
+        const user = await ensureCallMember(socket);
+        if (!user) return reply({ ok: false, error: 'NO_ACTIVE_COUPLE' });
+        reply({ ok: true, ...(await run(user, p.data)) });
       } catch (e) {
         reply({ ok: false, error: e.code || 'INTERNAL' });
       }

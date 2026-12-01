@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Heart, Phone, Video } from 'lucide-react';
+import { Heart, Phone, PhoneIncoming, PhoneOutgoing, Trash2, Video } from 'lucide-react';
 import { TTL_OPTIONS, anniversaryInfo, formatDuration, formatRelative, localTodayMs } from '@couples/space-core';
 import type { E2EE } from '@/lib/e2ee';
 import type { Couple, User } from '@/lib/types';
@@ -114,8 +114,49 @@ export function CallCard({ partnerName, visible }: { partnerName: string; visibl
     if (c.status === 'rejected') return { text: c.direction === 'incoming' ? `You declined a ${kind} call` : `${partnerName} declined`, bad: false };
     if (c.status === 'canceled') return { text: c.direction === 'incoming' ? `Missed ${kind} call` : `Canceled ${kind} call`, bad: c.direction === 'incoming' };
     const length = c.durationSec ? ` · ${formatDuration(c.durationSec)}` : '';
-    return { text: `${c.direction === 'outgoing' ? 'You called' : `${partnerName} called`} (${kind})${length}`, bad: false };
+    return { text: `${c.direction === 'outgoing' ? 'Outgoing' : 'Incoming'} ${kind} call${length}`, bad: false };
   };
   const hide = async (id: string) => { try { await api(`/calls/history/${id}`, { method: 'DELETE' }); setRows((r) => r.filter((x) => x.id !== id)); } catch (e) { setErr(friendly(e)); } };
-  return <section className="card" aria-labelledby="h-calls"><div className="mb-2 flex items-center justify-between gap-2"><h3 id="h-calls" className="font-medium">Calls</h3><div className="flex gap-2"><button className="btn-ghost px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('audio')}><Phone className="h-4 w-4" aria-hidden />Voice</button><button className="btn-primary px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('video')}><Video className="h-4 w-4" aria-hidden />Video</button></div></div>{err && <p role="alert" className="mb-1 text-sm text-red-500">{err} <button className="font-medium underline" onClick={() => void load()}>Retry</button></p>}{loading && rows.length === 0 ? <p role="status" className="text-sm text-muted">Loading calls…</p> : rows.length === 0 && !err ? <p className="text-sm text-muted">No calls yet.</p> : <ul className="grid gap-1.5">{rows.map((c) => { const d = describe(c); return <li key={c.id} className="flex items-center justify-between gap-2 text-sm"><span className={d.bad ? 'font-medium text-red-500' : ''}>{c.type === 'video' ? '🎥' : '📞'} {d.text}</span><span className="flex shrink-0 items-center gap-2 text-xs text-muted">{formatRelative(Date.parse(c.startedAt))}<button className="underline" aria-label="Remove from my history" onClick={() => hide(c.id)}>remove</button></span></li>; })}</ul>}</section>;
+  return (
+    <section className="card" aria-labelledby="h-calls">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 id="h-calls" className="font-semibold">Calls</h3>
+        <div className="flex gap-2">
+          <button className="btn-ghost px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('audio')}><Phone className="h-4 w-4" aria-hidden />Voice</button>
+          <button className="btn-primary px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('video')}><Video className="h-4 w-4" aria-hidden />Video</button>
+        </div>
+      </div>
+      {err && <p role="alert" className="mb-2 text-sm text-red-500">{err} <button className="font-medium underline" onClick={() => void load()}>Retry</button></p>}
+      {loading && rows.length === 0 ? <p role="status" className="text-sm text-muted">Loading calls…</p>
+        : rows.length === 0 && !err ? <p className="text-sm text-muted">No calls yet.</p>
+          : (
+            <ul className="max-h-64 divide-y divide-line overflow-y-auto border-t border-line">
+              {rows.map((c) => {
+                const d = describe(c);
+                const DirectionIcon = c.direction === 'incoming' ? PhoneIncoming : PhoneOutgoing;
+                return (
+                  <li key={c.id} className="group flex items-center gap-3 py-3">
+                    <div className="relative shrink-0">
+                      <Avatar name={partnerName} size={44} />
+                      <span className={`absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border-2 border-surface ${d.bad ? 'bg-red-500 text-white' : 'bg-emerald-500 text-white'}`}>
+                        <DirectionIcon className="h-3 w-3" aria-hidden />
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className={`truncate font-medium ${d.bad ? 'text-red-500' : ''}`}>{partnerName}</p>
+                      <p className={`truncate text-sm ${d.bad ? 'text-red-500' : 'text-muted'}`}>{d.text}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <time className="text-xs text-muted" dateTime={c.startedAt}>{formatRelative(Date.parse(c.startedAt))}</time>
+                      <button className="rounded-full p-1.5 text-muted hover:bg-line/50 hover:text-ink focus-visible:text-ink" aria-label={`Remove ${d.text} from my history`} onClick={() => hide(c.id)}>
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+    </section>
+  );
 }
