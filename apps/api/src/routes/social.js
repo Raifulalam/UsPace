@@ -88,7 +88,29 @@ router.get('/media/:id/blob', validate(idParams, 'params'), asyncHandler(async (
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, max-age=60',
   });
-  stream.on('error', () => res.destroy());
+  stream.on('error', (error) => {
+    console.error('Unable to stream social media', { mediaId: req.params.id, error });
+    if (res.headersSent) {
+      res.destroy(error);
+      return;
+    }
+
+    const missing = error.code === 'ENOENT';
+    res.removeHeader('Content-Length');
+    res.removeHeader('Content-Disposition');
+    res.set({
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json; charset=utf-8',
+    });
+    res.status(missing ? 404 : 500).json({
+      error: {
+        code: missing ? 'MEDIA_FILE_MISSING' : 'MEDIA_READ_FAILED',
+        message: missing
+          ? 'This photo is missing from storage. Please upload it again.'
+          : 'Could not read this photo. Please try again.',
+      },
+    });
+  });
   stream.pipe(res);
 }));
 router.delete('/media/:id', validate(idParams, 'params'), asyncHandler(async (req, res) => {

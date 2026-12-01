@@ -87,7 +87,19 @@ function SocialMedia({ id, mime, postKind }: { id: string; mime: string | null; 
       });
       let response = await fetchBlob();
       if (response.status === 401 && await tryRefresh()) response = await fetchBlob();
-      if (!response.ok) throw new ApiError(response.status, 'MEDIA_LOAD_FAILED', 'Could not load this media.');
+      if (!response.ok) {
+        const body: unknown = await response.json().catch(() => null);
+        const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : null;
+        throw new ApiError(
+          response.status,
+          typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+            ? error.code
+            : 'MEDIA_LOAD_FAILED',
+          typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+            ? error.message
+            : 'Could not load this media.',
+        );
+      }
       const blob = await response.blob();
       setUrl(URL.createObjectURL(new Blob([blob], { type: mime ?? blob.type })));
     } catch (error) { started.current = false; setErr(errorText(error)); }
