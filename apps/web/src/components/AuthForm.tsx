@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Heart } from 'lucide-react';
+import { Eye, EyeOff, Heart } from 'lucide-react';
 import { useAuth } from '@/lib/session';
 import { ApiError } from '@/lib/api';
 
@@ -22,6 +22,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [f, setF] = useState({ identifier: '', username: '', email: '', password: '', birthDate: '', displayName: '', termsAccepted: false, privacyAccepted: false });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   useEffect(() => { if (status === 'authed') router.replace('/space'); }, [status, router]);
@@ -43,46 +44,90 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <main className="mx-auto grid min-h-screen max-w-md content-center gap-6 px-5 py-10">
-      <div className="text-center">
-        <Heart className="mx-auto mb-3 h-10 w-10 fill-accent text-accent" aria-hidden />
-        <h1 className="text-3xl font-semibold">Our Space</h1>
-        <p className="mt-1 text-muted">A social community and private, end-to-end encrypted space for two.</p>
-      </div>
-      <form onSubmit={submit} className="card grid gap-4" aria-label={mode === 'login' ? 'Log in' : 'Create account'}>
-        {mode === 'login' ? (
-          <div><label className="label" htmlFor="identifier">Username or email</label>
-            <input id="identifier" className="input" autoComplete="username" required value={f.identifier} onChange={set('identifier')} /></div>
-        ) : (
-          <>
-            <div><label className="label" htmlFor="username">Username</label>
-              <input id="username" className="input" autoComplete="username" required pattern="[A-Za-z0-9_.]{3,24}" title="3-24 letters, numbers, _ or ." value={f.username} onChange={set('username')} /></div>
-            <div><label className="label" htmlFor="displayName">Display name (optional)</label>
-              <input id="displayName" className="input" maxLength={50} value={f.displayName} onChange={set('displayName')} /></div>
-            <div><label className="label" htmlFor="email">Email</label>
-              <input id="email" type="email" className="input" autoComplete="email" required value={f.email} onChange={set('email')} /></div>
-            <div><label className="label" htmlFor="birthDate">Date of birth (13+ only)</label>
-              <input id="birthDate" type="date" className="input" required value={f.birthDate} onChange={set('birthDate')} /></div>
-          </>
-        )}
-        <div><label className="label" htmlFor="password">Password{mode === 'register' ? ' (10+ characters)' : ''}</label>
-          <input id="password" type="password" className="input" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 10 : 1} value={f.password} onChange={set('password')} /></div>
-        {mode === 'register' && <div className="grid gap-2 text-sm text-muted">
-          <label><input type="checkbox" className="mr-2" checked={f.termsAccepted} onChange={(e) => setF((p) => ({ ...p, termsAccepted: e.target.checked }))} required />
-            I agree to the <Link className="text-accent2 underline" href="/terms" target="_blank">Terms of Service</Link>.
-          </label>
-          <label><input type="checkbox" className="mr-2" checked={f.privacyAccepted} onChange={(e) => setF((p) => ({ ...p, privacyAccepted: e.target.checked }))} required />
-            I have read the <Link className="text-accent2 underline" href="/privacy" target="_blank">Privacy Policy</Link>.
-          </label>
-        </div>}
-        {err && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500">{err}</p>}
-        <button className="btn-primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}</button>
-      </form>
-      <p className="text-center text-sm text-muted">
-        {mode === 'login' && <><Link className="text-accent2 underline" href="/forgot">Forgot your password?</Link> · <Link className="text-accent2 underline" href="/restore">Restore a deleted account</Link><br /></>}
-        {mode === 'login' ? <>New here? <Link className="text-accent2 underline" href="/register">Create an account</Link></> : <>Already have an account? <Link className="text-accent2 underline" href="/login">Log in</Link></>}
-        <br /><Link className="text-accent2 underline" href="/terms">Terms</Link> · <Link className="text-accent2 underline" href="/privacy">Privacy</Link>
-      </p>
+    <main className="flex min-h-screen items-center justify-center bg-[#f7f6f2] px-4 py-8 sm:px-6">
+      <section className="w-full max-w-[440px] rounded-[28px] border border-[#e8e7e2] bg-white px-6 py-8 shadow-[0_12px_40px_rgba(27,39,51,0.08)] sm:px-10 sm:py-10">
+        <header className="mb-8 text-center">
+          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-[#eaf1ff] text-[#0866ff]">
+            <Heart className="h-6 w-6 fill-current" aria-hidden />
+          </div>
+          <p className="mb-2 text-sm font-semibold tracking-wide text-[#0866ff]">OUR SPACE</p>
+          <h1 id="auth-title" className="text-2xl font-semibold tracking-tight text-[#1c1e21]">
+            {mode === 'login' ? 'Welcome back' : 'Create your account'}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-[#65676b]">
+            {mode === 'login' ? 'Sign in to continue to your space.' : 'Join the community and create your own space.'}
+          </p>
+        </header>
+
+        <form onSubmit={submit} className="grid gap-5" aria-labelledby="auth-title">
+          {mode === 'login' ? (
+            <div>
+              <label className="label text-[#44474b]" htmlFor="identifier">Email or username</label>
+              <input id="identifier" className="input rounded-xl border-[#e1e5eb] bg-[#f1f5fb] py-3 focus:border-[#0866ff] focus:ring-2 focus:ring-[#0866ff]/15" autoComplete="username" placeholder="Email or username" required value={f.identifier} onChange={set('identifier')} />
+            </div>
+          ) : (
+            <>
+              <div>
+                <label className="label text-[#44474b]" htmlFor="username">Username</label>
+                <input id="username" className="input rounded-xl border-[#e1e5eb] bg-[#f1f5fb] py-3 focus:border-[#0866ff] focus:ring-2 focus:ring-[#0866ff]/15" autoComplete="username" placeholder="Choose a username" required pattern="[A-Za-z0-9_.]{3,24}" title="3-24 letters, numbers, _ or ." value={f.username} onChange={set('username')} />
+              </div>
+              <div>
+                <label className="label text-[#44474b]" htmlFor="displayName">Display name <span className="font-normal text-[#8a8d91]">(optional)</span></label>
+                <input id="displayName" className="input rounded-xl border-[#e1e5eb] bg-[#f1f5fb] py-3 focus:border-[#0866ff] focus:ring-2 focus:ring-[#0866ff]/15" autoComplete="name" placeholder="How should we address you?" maxLength={50} value={f.displayName} onChange={set('displayName')} />
+              </div>
+              <div>
+                <label className="label text-[#44474b]" htmlFor="email">Email address</label>
+                <input id="email" type="email" className="input rounded-xl border-[#e1e5eb] bg-[#f1f5fb] py-3 focus:border-[#0866ff] focus:ring-2 focus:ring-[#0866ff]/15" autoComplete="email" placeholder="you@example.com" required value={f.email} onChange={set('email')} />
+              </div>
+              <div>
+                <label className="label text-[#44474b]" htmlFor="birthDate">Date of birth <span className="font-normal text-[#8a8d91]">(13+)</span></label>
+                <input id="birthDate" type="date" className="input rounded-xl border-[#e1e5eb] bg-[#f1f5fb] py-3 focus:border-[#0866ff] focus:ring-2 focus:ring-[#0866ff]/15" autoComplete="bday" required value={f.birthDate} onChange={set('birthDate')} />
+                <p className="mt-1.5 text-xs text-[#7b7f84]">Higher minimum ages may apply in your location.</p>
+              </div>
+            </>
+          )}
+
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <label className="label mb-0 text-[#44474b]" htmlFor="password">Password</label>
+              {mode === 'login' && <Link className="text-xs font-medium text-[#0866ff] hover:underline" href="/forgot">Forgot password?</Link>}
+            </div>
+            <div className="relative">
+              <input id="password" type={showPassword ? 'text' : 'password'} className="input rounded-xl border-[#e1e5eb] bg-[#f1f5fb] py-3 pr-12 focus:border-[#0866ff] focus:ring-2 focus:ring-[#0866ff]/15" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'register' ? 'At least 10 characters' : 'Enter your password'} required minLength={mode === 'register' ? 10 : 1} value={f.password} onChange={set('password')} />
+              <button type="button" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-[#73777c] hover:text-[#1c1e21]" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+              </button>
+            </div>
+            {mode === 'register' && <p className="mt-1.5 text-xs text-[#7b7f84]">Use at least 10 characters.</p>}
+          </div>
+
+          {mode === 'register' && <div className="grid gap-3 rounded-xl bg-[#f8f9fb] p-3 text-sm text-[#55595e]">
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" className="mt-1 accent-[#0866ff]" checked={f.termsAccepted} onChange={(e) => setF((p) => ({ ...p, termsAccepted: e.target.checked }))} required />
+              <span>I agree to the <Link className="font-medium text-[#0866ff] hover:underline" href="/terms" target="_blank">Terms of Service</Link>.</span>
+            </label>
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" className="mt-1 accent-[#0866ff]" checked={f.privacyAccepted} onChange={(e) => setF((p) => ({ ...p, privacyAccepted: e.target.checked }))} required />
+              <span>I have read the <Link className="font-medium text-[#0866ff] hover:underline" href="/privacy" target="_blank">Privacy Policy</Link>.</span>
+            </label>
+          </div>}
+
+          {err && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">{err}</p>}
+          <button className="mt-1 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0866ff] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#075ce5] focus-visible:outline-[#0866ff] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy}>
+            {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
+          </button>
+        </form>
+
+        <div className="mt-7 border-t border-[#eceef1] pt-6 text-center text-sm text-[#65676b]">
+          {mode === 'login' ? <>New to Our Space? <Link className="font-semibold text-[#0866ff] hover:underline" href="/register">Create an account</Link></> : <>Already have an account? <Link className="font-semibold text-[#0866ff] hover:underline" href="/login">Log in</Link></>}
+          {mode === 'login' && <p className="mt-3"><Link className="text-xs text-[#7b7f84] hover:text-[#0866ff] hover:underline" href="/restore">Restore a deleted account</Link></p>}
+        </div>
+        <p className="mt-6 text-center text-xs text-[#8a8d91]">
+          <Link className="hover:text-[#0866ff] hover:underline" href="/terms">Terms</Link>
+          <span className="mx-2" aria-hidden>·</span>
+          <Link className="hover:text-[#0866ff] hover:underline" href="/privacy">Privacy</Link>
+        </p>
+      </section>
     </main>
   );
 }
