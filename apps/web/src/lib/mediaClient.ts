@@ -1,6 +1,6 @@
 import * as cc from '@couples/crypto';
 import { LIMITS, kindForMime, sniffMime, validateDescriptor, type Descriptor } from '@couples/media-core';
-import { API_BASE, ApiError, api, getToken, tryRefresh } from './api';
+import { API_BASE, ApiError, api, fetchResponse, getToken, tryRefresh } from './api';
 
 export type MediaErrorCode = 'UNSUPPORTED' | 'TOO_LARGE' | 'UPLOAD_FAILED' | 'DOWNLOAD_FAILED' | 'CANCELLED' | 'QUOTA' | 'MIC';
 export class MediaError extends Error {
@@ -62,7 +62,11 @@ async function uploadEncrypted(plain: Uint8Array, kind: 'image' | 'video' | 'aud
     throw e;
   }
   try { await putWithRetry(`${API_BASE}/api/v1/media/${id}/blob`, new Blob(parts as unknown as BlobPart[]), h); }
-  catch (e) { await api(`/media/${id}`, { method: 'DELETE' }).catch(() => {}); throw e; } // free the reserved space right away
+  catch (e) {
+    try { await api(`/media/${id}`, { method: 'DELETE' }); }
+    catch (cleanupError) { console.error('Could not release the reserved media upload:', cleanupError); }
+    throw e;
+  }
   return id;
 }
 
@@ -171,7 +175,7 @@ type Fetchable = Pick<Descriptor, 'id' | 'key' | 'mime'>;
 
 async function download(d: Fetchable, h: Hooks): Promise<Blob> {
   await cc.ready();
-  const go = () => fetch(`${API_BASE}/api/v1/media/${d.id}/blob`, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, signal: h.signal });
+  const go = () => fetchResponse(`${API_BASE}/api/v1/media/${d.id}/blob`, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, signal: h.signal });
   let res = await go();
   if (res.status === 401 && (await tryRefresh())) res = await go();
   if (!res.ok || !res.body) throw new MediaError('DOWNLOAD_FAILED', 'Could not download this file.');

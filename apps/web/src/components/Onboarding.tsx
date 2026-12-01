@@ -16,17 +16,19 @@ export default function Onboarding({ couple, onChange }: Props) {
   const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [refreshErr, setRefreshErr] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       if (couple) setInvites((await api<{ invitations: Invitation[] }>('/couples/me/invitations')).invitations);
       else setWaiting((await api<{ invitations: unknown[] }>('/invitations/mine')).invitations.length > 0);
-    } catch { /* transient */ }
+      setRefreshErr(null);
+    } catch (e) { setRefreshErr(e instanceof ApiError ? e.message : 'Could not refresh invitations. Check your connection and try again.'); }
   }, [couple]);
 
   useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 5000);
+    void refresh();
+    const t = setInterval(() => { void refresh(); }, 5000);
     return () => clearInterval(t);
   }, [refresh]);
 
@@ -40,9 +42,11 @@ export default function Onboarding({ couple, onChange }: Props) {
 
   const copy = async () => {
     if (!issued) return;
-    await navigator.clipboard.writeText(issued).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(issued);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { setErr('Could not copy the code. Select and copy it manually.'); }
   };
 
   return (
@@ -52,6 +56,7 @@ export default function Onboarding({ couple, onChange }: Props) {
         <h1 className="text-2xl font-semibold">{couple ? couple.name : 'Welcome — let’s set up your space'}</h1>
         <p className="mt-1 text-muted">{couple ? 'Invite your partner. Nobody joins until you confirm them.' : 'Start a room, or join your partner’s with their invite code.'}</p>
       </div>
+      {refreshErr && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500">{refreshErr} <button className="font-medium underline" onClick={() => void refresh()}>Retry</button></p>}
       {err && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500">{err}</p>}
 
       {!couple && !waiting && (

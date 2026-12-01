@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
 import { AuthProvider } from '@/lib/session';
+import AppBackground from '@/components/AppBackground';
 
 export const metadata: Metadata = {
   title: 'Our Space',
@@ -14,7 +15,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body><AuthProvider>{children}</AuthProvider></body>
+      <body><AppBackground /><AuthProvider>{children}</AuthProvider></body>
     </html>
   );
 }

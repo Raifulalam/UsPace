@@ -18,7 +18,7 @@ function explain(e: unknown): string {
 }
 
 export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
-  const { login, register, status } = useAuth();
+  const { login, register, status, authError, retrySession } = useAuth();
   const router = useRouter();
   const [f, setF] = useState({ identifier: '', username: '', email: '', password: '', birthDate: '', displayName: '', termsAccepted: false, privacyAccepted: false });
   const [err, setErr] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#1b203e] bg-cover bg-center bg-no-repeat px-4 py-8 sm:px-6" style={{ backgroundImage: "url('/auth-background.svg')" }}>
+    <main className="auth-page flex min-h-screen items-center justify-center bg-[#1b203e] bg-cover bg-center bg-no-repeat px-4 py-8 sm:px-6">
       <section className="w-full max-w-[440px] rounded-[28px] border border-[#e8e7e2] bg-white px-6 py-8 shadow-[0_12px_40px_rgba(27,39,51,0.08)] sm:px-10 sm:py-10">
         <header className="mb-8 text-center">
           <BrandMark size={52} className="mx-auto mb-4 rounded-[14px]" />
@@ -59,6 +59,9 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         </header>
 
         <form onSubmit={submit} className="grid gap-5" aria-labelledby="auth-title">
+          {authError && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+            {authError} <button type="button" className="ml-1 font-semibold underline" onClick={() => void retrySession()}>Retry</button>
+          </p>}
           {mode === 'login' ? (
             <div>
               <label className="label text-[#44474b]" htmlFor="identifier">Email or username</label>

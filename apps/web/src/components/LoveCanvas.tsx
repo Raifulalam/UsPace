@@ -140,16 +140,16 @@ export default function LoveCanvas({ user, e2ee, keyTick, keyVersion, partnerNam
     setActiveId((a) => (a === id ? null : a));
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        let list = (await api<{ canvases: CanvasMeta[] }>('/canvases')).canvases;
-        if (list.length === 0) list = [(await api<{ canvas: CanvasMeta }>('/canvases', { method: 'POST' })).canvas];
-        setCanvases(list);
-        setActiveId(list[list.length - 1].id);
-      } catch { setErr('Could not load your canvases.'); }
-    })();
+  const loadCanvases = useCallback(async () => {
+    setErr(null);
+    try {
+      let list = (await api<{ canvases: CanvasMeta[] }>('/canvases')).canvases;
+      if (list.length === 0) list = [(await api<{ canvas: CanvasMeta }>('/canvases', { method: 'POST' })).canvas];
+      setCanvases(list);
+      setActiveId(list[list.length - 1].id);
+    } catch (e) { setErr(friendly(e)); }
   }, []);
+  useEffect(() => { void loadCanvases(); }, [loadCanvases]);
   useEffect(() => { if (!activeId && canvases.length) setActiveId(canvases[canvases.length - 1].id); }, [activeId, canvases]);
 
   // ---------- socket ----------
@@ -163,14 +163,21 @@ export default function LoveCanvas({ user, e2ee, keyTick, keyVersion, partnerNam
       const j = await emitAck(s, 'canvas:join', { canvasId: id });
       if (!j?.ok) { setConn('offline'); return; }
       setConn('online');
-      await catchUp(id).catch(() => setErr('Could not load the drawing.'));
+      await catchUp(id).catch((e) => setErr(friendly(e)));
     };
     s.on('connect', () => { joinRef.current?.(); });
     s.on('disconnect', () => setConn('offline'));
-    s.on('connect_error', async (e: Error) => { setConn('offline'); if (e.message === 'unauthorized') await tryRefresh(); });
+    s.on('connect_error', async (e: Error) => {
+      setConn('offline');
+      try {
+        if (e.message === 'unauthorized') {
+          if (!await tryRefresh()) setErr('Your session expired. Please sign in again.');
+        } else setErr('Could not connect to the canvas. Retrying…');
+      } catch (error) { setErr(friendly(error)); }
+    });
     s.on('canvas:op', (m: { canvasId: string; op: WireOp }) => { if (m.canvasId === activeRef.current) ingest(m.canvasId, [m.op]); });
     s.on('canvas:archived', (m: { canvasId: string }) => removeCanvas(m.canvasId));
-    s.on('canvas:created', () => { api<{ canvases: CanvasMeta[] }>('/canvases').then((r) => setCanvases(r.canvases)).catch(() => {}); });
+    s.on('canvas:created', () => { api<{ canvases: CanvasMeta[] }>('/canvases').then((r) => setCanvases(r.canvases)).catch((e) => setErr(friendly(e))); });
     s.on('keys:updated', () => onKeysRef.current());
     s.on('canvas:live', (m: { canvasId: string; senderId: string; keyVersion: number; nonce: string; ciphertext: string }) => {
       if (m.canvasId !== activeRef.current || m.senderId === user.id) return;
@@ -363,7 +370,7 @@ export default function LoveCanvas({ user, e2ee, keyTick, keyVersion, partnerNam
   };
   const deleteCanvas = async () => {
     if (!activeId || !confirm('Delete this canvas for both of you?')) return;
-    await api(`/canvases/${activeId}`, { method: 'DELETE' }).catch(() => setErr('Could not delete the canvas.'));
+    await api(`/canvases/${activeId}`, { method: 'DELETE' }).catch((e) => setErr(friendly(e)));
   };
   const toggleFavorite = async () => {
     const c = canvases.find((x) => x.id === activeId);
@@ -371,7 +378,7 @@ export default function LoveCanvas({ user, e2ee, keyTick, keyVersion, partnerNam
     try {
       const r = await api<{ canvas: CanvasMeta }>(`/canvases/${c.id}`, { method: 'PATCH', body: { favorite: !c.favorite } });
       setCanvases((l) => l.map((x) => (x.id === c.id ? r.canvas : x)));
-    } catch { setErr('Could not update favorite.'); }
+    } catch (e) { setErr(friendly(e)); }
   };
   const download = async () => {
     const blob = await exportPng(scene.current);
@@ -452,7 +459,7 @@ export default function LoveCanvas({ user, e2ee, keyTick, keyVersion, partnerNam
       </div>
 
       {info && <p role="status" className="mb-2 text-sm text-accent2">{info}</p>}
-      {err && <p role="alert" className="mb-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500">{err} <button className="underline" onClick={() => setErr(null)}>dismiss</button></p>}
+      {err && <p role="alert" className="mb-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500">{err} {!canvases.length && <button className="ml-2 underline" onClick={() => void loadCanvases()}>Retry</button>} <button className="ml-2 underline" onClick={() => setErr(null)}>dismiss</button></p>}
 
       <div ref={wrapRef} className="w-full">
         <div className="relative mx-auto overflow-hidden rounded-3xl border border-line shadow-soft" style={{ width: cssW || '100%', height: cssH || undefined, aspectRatio: cssW ? undefined : '9 / 16' }}>

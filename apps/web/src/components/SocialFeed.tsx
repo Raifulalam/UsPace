@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Heart, MessageCircle, Send, Trash2, Video } from 'lucide-react';
-import { api, API_BASE, ApiError, getToken, tryRefresh } from '@/lib/api';
+import { api, API_BASE, ApiError, fetchResponse, getToken, tryRefresh } from '@/lib/api';
 import { friendly } from '@/lib/mediaClient';
 import type { Couple, User } from '@/lib/types';
 
@@ -37,7 +37,7 @@ async function uploadSocialMedia(file: File, mime: string) {
     method: 'POST',
     body: { mime, sizeBytes: file.size },
   });
-  const send = () => fetch(`${API_BASE}/api/v1/social/media/${asset.id}/blob`, {
+  const send = () => fetchResponse(`${API_BASE}/api/v1/social/media/${asset.id}/blob`, {
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${getToken() ?? ''}`,
@@ -70,7 +70,7 @@ function SocialMedia({ id, mime }: { id: string; mime: string | null }) {
   const load = async () => {
     setBusy(true); setErr(null);
     try {
-      const fetchBlob = () => fetch(`${API_BASE}/api/v1/social/media/${id}/blob`, {
+      const fetchBlob = () => fetchResponse(`${API_BASE}/api/v1/social/media/${id}/blob`, {
         headers: { Authorization: `Bearer ${getToken() ?? ''}` },
       });
       let response = await fetchBlob();
@@ -82,7 +82,7 @@ function SocialMedia({ id, mime }: { id: string; mime: string | null }) {
     finally { setBusy(false); }
   };
 
-  if (err) return <p role="alert" className="text-sm text-red-500">{err}</p>;
+  if (err) return <div className="grid gap-1 text-sm text-red-500"><p role="alert">{err}</p><button className="w-fit underline" onClick={() => void load()}>Retry</button></div>;
   if (!url) return <button className="btn-ghost w-full" disabled={busy} onClick={() => void load()}>{busy ? 'Loading media…' : mime?.startsWith('video/') ? 'Load reel video' : 'Load photo'}</button>;
   return mime?.startsWith('video/')
     ? <video src={url} controls playsInline preload="metadata" className="max-h-[34rem] w-full rounded-xl bg-black" />
@@ -197,6 +197,8 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [feedErr, setFeedErr] = useState<string | null>(null);
+  const [requestErr, setRequestErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [couples, setCouples] = useState<DiscoveredCouple[]>([]);
   const [selectedCouple, setSelectedCouple] = useState('');
@@ -206,7 +208,7 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
   const fileInput = useRef<HTMLInputElement>(null);
 
   const loadFeed = useCallback(async (nextOffset = 0, append = false) => {
-    setErr(null);
+    setFeedErr(null);
     try {
       const result = await api<{ posts: Post[]; hasMore: boolean }>('/social/feed', {
         query: { ...(filter === 'all' ? {} : { kind: filter }), offset: nextOffset },
@@ -214,10 +216,11 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
       setPosts((previous) => append ? [...previous, ...result.posts] : result.posts);
       setHasMore(result.hasMore);
       setOffset(nextOffset);
-    } catch (error) { setErr(errorText(error)); }
+    } catch (error) { setFeedErr(errorText(error)); }
   }, [filter]);
 
   const loadRequests = useCallback(async () => {
+    setRequestErr(null);
     try {
       if (couple?.status === 'active' && couple.members.length === 2) {
         setInbox((await api<{ messages: JoinMessage[] }>('/social/join-messages/inbox')).messages);
@@ -230,7 +233,7 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
         setSelectedCouple((current) => current || found.couples[0]?.id || '');
         setSent(sentMessages.messages);
       }
-    } catch (error) { setErr(errorText(error)); }
+    } catch (error) { setRequestErr(errorText(error)); }
   }, [couple]);
 
   useEffect(() => {
@@ -313,7 +316,8 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
         <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Feed filters">
           {kinds.map((item) => <button key={item.id} className={`btn-ghost shrink-0 px-3 py-1.5 ${filter === item.id ? 'border-accent2 bg-accent2/10' : ''}`} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.id === 'reel' && <Video className="h-4 w-4" aria-hidden />}{item.label}</button>)}
         </nav>
-        {posts.length === 0
+        {feedErr && <p role="alert" className="card text-sm text-red-500">{feedErr} <button className="ml-2 underline" onClick={() => void loadFeed()}>Retry</button></p>}
+        {posts.length === 0 && !feedErr
           ? <p className="card text-center text-sm text-muted">Nothing here yet. Be the first to share something.</p>
           : posts.map((post) => <PostCard key={post.id} post={post} user={user} onChanged={() => void loadFeed(0)} />)}
         {hasMore && <button className="btn-ghost" onClick={() => void loadFeed(offset + 30, true)}>Load more</button>}
@@ -324,7 +328,8 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
           <h2 id="anonymous-inbox" className="font-medium">Anonymous join-interest messages</h2>
           <p className="text-sm text-muted">People can send your couple a message, but it never adds anyone to your room. You can turn messages off in Room settings.</p>
           {!couple.acceptJoinMessages && <p className="text-sm text-muted">Your couple is not accepting new messages.</p>}
-          {inbox.length === 0 ? <p className="text-sm text-muted">No messages yet.</p> : inbox.map((message) => (
+          {requestErr && <p role="alert" className="text-sm text-red-500">{requestErr} <button className="ml-2 underline" onClick={() => void loadRequests()}>Retry</button></p>}
+          {inbox.length === 0 && !requestErr ? <p className="text-sm text-muted">No messages yet.</p> : inbox.map((message) => (
             <article key={message.id} className="rounded-xl border border-line p-3">
               <div className="flex items-start justify-between gap-2"><p className="text-xs text-muted">Anonymous · {new Date(message.createdAt).toLocaleString()}</p><button className="text-xs text-muted underline" disabled={busy} onClick={() => void deleteInboxMessage(message.id)}>Remove</button></div>
               <p className="mt-2 whitespace-pre-wrap">{message.text}</p>
@@ -335,7 +340,8 @@ export default function SocialFeed({ user, couple }: { user: User; couple: Coupl
         <section className="card grid gap-3" aria-labelledby="join-couple">
           <h2 id="join-couple" className="font-medium">Send an anonymous join-interest message</h2>
           <p className="text-sm text-muted">Your username is not shown to the couple. This is an inquiry only and does not add you to their room.</p>
-          {couples.length === 0 ? <p className="text-sm text-muted">No couples are accepting messages right now.</p> : (
+          {requestErr && <p role="alert" className="text-sm text-red-500">{requestErr} <button className="ml-2 underline" onClick={() => void loadRequests()}>Retry</button></p>}
+          {couples.length === 0 && !requestErr ? <p className="text-sm text-muted">No couples are accepting messages right now.</p> : couples.length > 0 && (
             <form className="grid gap-3" onSubmit={sendJoinMessage}>
               <label className="label" htmlFor="target-couple">Choose a couple</label>
               <select id="target-couple" className="input" value={selectedCouple} onChange={(event) => setSelectedCouple(event.target.value)}>

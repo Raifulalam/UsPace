@@ -99,7 +99,13 @@ export function CallCard({ partnerName, visible }: { partnerName: string; visibl
   const { start, busy, available } = useCalls();
   const [rows, setRows] = useState<CallRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => api<{ calls: CallRow[] }>('/calls/history', { query: { limit: 5 } }).then((r) => setRows(r.calls)).catch(() => {}), []);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(async () => {
+    setErr(null); setLoading(true);
+    try { setRows((await api<{ calls: CallRow[] }>('/calls/history', { query: { limit: 5 } })).calls); }
+    catch (e) { setErr(friendly(e)); }
+    finally { setLoading(false); }
+  }, []);
   useEffect(() => { if (!visible) return; void load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [visible, load]);
   useEffect(() => { if (!busy) void load(); }, [busy, load]);
   const describe = (c: CallRow) => {
@@ -111,5 +117,5 @@ export function CallCard({ partnerName, visible }: { partnerName: string; visibl
     return { text: `${c.direction === 'outgoing' ? 'You called' : `${partnerName} called`} (${kind})${length}`, bad: false };
   };
   const hide = async (id: string) => { try { await api(`/calls/history/${id}`, { method: 'DELETE' }); setRows((r) => r.filter((x) => x.id !== id)); } catch (e) { setErr(friendly(e)); } };
-  return <section className="card" aria-labelledby="h-calls"><div className="mb-2 flex items-center justify-between gap-2"><h3 id="h-calls" className="font-medium">Calls</h3><div className="flex gap-2"><button className="btn-ghost px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('audio')}><Phone className="h-4 w-4" aria-hidden />Voice</button><button className="btn-primary px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('video')}><Video className="h-4 w-4" aria-hidden />Video</button></div></div>{err && <p role="alert" className="mb-1 text-sm text-red-500">{err}</p>}{rows.length === 0 ? <p className="text-sm text-muted">No calls yet.</p> : <ul className="grid gap-1.5">{rows.map((c) => { const d = describe(c); return <li key={c.id} className="flex items-center justify-between gap-2 text-sm"><span className={d.bad ? 'font-medium text-red-500' : ''}>{c.type === 'video' ? '🎥' : '📞'} {d.text}</span><span className="flex shrink-0 items-center gap-2 text-xs text-muted">{formatRelative(Date.parse(c.startedAt))}<button className="underline" aria-label="Remove from my history" onClick={() => hide(c.id)}>remove</button></span></li>; })}</ul>}</section>;
+  return <section className="card" aria-labelledby="h-calls"><div className="mb-2 flex items-center justify-between gap-2"><h3 id="h-calls" className="font-medium">Calls</h3><div className="flex gap-2"><button className="btn-ghost px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('audio')}><Phone className="h-4 w-4" aria-hidden />Voice</button><button className="btn-primary px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('video')}><Video className="h-4 w-4" aria-hidden />Video</button></div></div>{err && <p role="alert" className="mb-1 text-sm text-red-500">{err} <button className="font-medium underline" onClick={() => void load()}>Retry</button></p>}{loading && rows.length === 0 ? <p role="status" className="text-sm text-muted">Loading calls…</p> : rows.length === 0 && !err ? <p className="text-sm text-muted">No calls yet.</p> : <ul className="grid gap-1.5">{rows.map((c) => { const d = describe(c); return <li key={c.id} className="flex items-center justify-between gap-2 text-sm"><span className={d.bad ? 'font-medium text-red-500' : ''}>{c.type === 'video' ? '🎥' : '📞'} {d.text}</span><span className="flex shrink-0 items-center gap-2 text-xs text-muted">{formatRelative(Date.parse(c.startedAt))}<button className="underline" aria-label="Remove from my history" onClick={() => hide(c.id)}>remove</button></span></li>; })}</ul>}</section>;
 }

@@ -71,20 +71,29 @@ export default function Settings({ onClose, hasPartner }: { onClose: () => void;
 }
 
 function LiveWallpaperSection() {
-  const [hideWhenLocked, setHideWhenLocked] = useState(() => window.OurSpaceAndroid?.isHideWhenLocked() ?? true);
+  const [hideWhenLocked, setHideWhenLocked] = useState(() => typeof window === 'undefined' ? true : window.OurSpaceAndroid?.isHideWhenLocked() ?? true);
+  const [err, setErr] = useState<string | null>(null);
+  const callBridge = (action: (bridge: NonNullable<Window['OurSpaceAndroid']>) => void) => {
+    const bridge = window.OurSpaceAndroid;
+    if (!bridge) { setErr('The Android wallpaper controls are unavailable. Close and reopen the app, then try again.'); return; }
+    setErr(null);
+    try { action(bridge); }
+    catch (error) { setErr(error instanceof Error ? error.message : 'Could not update the wallpaper setting.'); }
+  };
   return (
     <Section id="s-wallpaper" title="Live wallpaper">
       <p className="text-sm text-muted">Show your shared space canvas as your phone wallpaper. The drawing stays encrypted and is rendered on this phone.</p>
+      {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
       <div className="grid gap-2 sm:grid-cols-2">
-        <button className="btn-primary" onClick={() => window.OurSpaceAndroid?.openLiveWallpaper()}>Set wallpaper now</button>
-        <button className="btn-ghost" onClick={() => window.OurSpaceAndroid?.openLiveWallpaperPicker()}>Choose home or lock screen</button>
+        <button className="btn-primary" onClick={() => callBridge((bridge) => bridge.openLiveWallpaper())}>Set wallpaper now</button>
+        <button className="btn-ghost" onClick={() => callBridge((bridge) => bridge.openLiveWallpaperPicker())}>Choose home or lock screen</button>
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
           className="mt-1"
           checked={hideWhenLocked}
-          onChange={(e) => { setHideWhenLocked(e.target.checked); window.OurSpaceAndroid?.setHideWhenLocked(e.target.checked); }}
+          onChange={(e) => callBridge((bridge) => { bridge.setHideWhenLocked(e.target.checked); setHideWhenLocked(e.target.checked); })}
         />
         <span>Hide the drawing while my phone is locked<br /><span className="text-xs text-muted">The lock screen shows a plain heart instead.</span></span>
       </label>
@@ -144,11 +153,19 @@ function PasswordSection() {
 
 function SessionsSection({ onSignedOut }: { onSignedOut: () => void }) {
   const [sessions, setSessions] = useState<Session[] | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
   const a = useAction();
-  const load = useCallback(async () => { try { setSessions((await api<{ sessions: Session[] }>('/users/me/sessions')).sessions); } catch { setSessions([]); } }, []);
+  const load = useCallback(async () => {
+    setLoadErr(null);
+    try { setSessions((await api<{ sessions: Session[] }>('/users/me/sessions')).sessions); }
+    catch (e) { setSessions(null); setLoadErr(say(e)); }
+  }, []);
   useEffect(() => { void load(); }, [load]);
   return (
     <Section id="s-sess" title="Where you’re signed in">
+      {loadErr ? <p role="alert" className="text-sm text-red-500">{loadErr} <button className="font-medium underline" onClick={() => void load()}>Retry</button></p>
+        : sessions === null ? <p role="status" className="text-sm text-muted">Loading sessions…</p>
+          : sessions.length === 0 ? <p className="text-sm text-muted">No active sessions were found.</p> : null}
       <ul className="grid gap-2">
         {(sessions ?? []).map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-2 rounded-2xl border border-line p-3 text-sm">
@@ -164,15 +181,23 @@ function SessionsSection({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 function BlocksSection() {
-  const [names, setNames] = useState<string[]>([]);
+  const [names, setNames] = useState<string[] | null>(null);
   const [name, setName] = useState('');
+  const [loadErr, setLoadErr] = useState<string | null>(null);
   const a = useAction();
-  const load = useCallback(async () => { try { setNames((await api<{ usernames: string[] }>('/safety/blocks')).usernames); } catch { /* ignore */ } }, []);
+  const load = useCallback(async () => {
+    setLoadErr(null);
+    try { setNames((await api<{ usernames: string[] }>('/safety/blocks')).usernames); }
+    catch (e) { setNames(null); setLoadErr(say(e)); }
+  }, []);
   useEffect(() => { void load(); }, [load]);
   return (
     <Section id="s-block" title="Blocked people">
       <p className="text-sm text-muted">Blocked people can’t use your invitation codes, and you can’t use theirs. They are not told.</p>
-      <ul className="grid gap-1">{names.map((n) => <li key={n} className="flex items-center justify-between text-sm">@{n}<button className="btn-ghost px-2 py-1" onClick={() => a.run(async () => { await api(`/safety/blocks/${encodeURIComponent(n)}`, { method: 'DELETE' }); await load(); })}>Unblock</button></li>)}</ul>
+      {loadErr ? <p role="alert" className="text-sm text-red-500">{loadErr} <button className="font-medium underline" onClick={() => void load()}>Retry</button></p>
+        : names === null ? <p role="status" className="text-sm text-muted">Loading blocked people…</p>
+          : names.length === 0 ? <p className="text-sm text-muted">You haven’t blocked anyone.</p> : null}
+      <ul className="grid gap-1">{(names ?? []).map((n) => <li key={n} className="flex items-center justify-between text-sm">@{n}<button className="btn-ghost px-2 py-1" disabled={a.busy} onClick={() => a.run(async () => { await api(`/safety/blocks/${encodeURIComponent(n)}`, { method: 'DELETE' }); await load(); })}>Unblock</button></li>)}</ul>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void a.run(async () => { await api('/safety/blocks', { method: 'POST', body: { username: name.trim().replace(/^@/, '') } }); setName(''); await load(); }); }}>
         <label className="sr-only" htmlFor="blk">Username to block</label>
         <input id="blk" className="input" placeholder="username" value={name} onChange={(e) => setName(e.target.value)} required />

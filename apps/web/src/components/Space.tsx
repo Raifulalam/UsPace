@@ -20,16 +20,21 @@ import SocialFeed from './SocialFeed';
 import BrandMark from './BrandMark';
 
 export default function Space() {
-  const { user, status, logout } = useAuth();
+  const { user, status, logout, authError, retrySession } = useAuth();
   const router = useRouter();
   const [couple, setCouple] = useState<Couple | null | undefined>(undefined);
+  const [coupleError, setCoupleError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [section, setSection] = useState<'social' | 'space'>('social');
   const { mode, cycle } = useAppearance(couple?.theme);
 
   const loadCouple = useCallback(async () => {
+    setCoupleError(null);
     try { setCouple((await api<{ couple: Couple }>('/couples/me')).couple); }
-    catch (e) { if (e instanceof ApiError && e.code === 'NO_COUPLE') setCouple(null); }
+    catch (e) {
+      if (e instanceof ApiError && e.code === 'NO_COUPLE') setCouple(null);
+      else setCoupleError(e instanceof Error ? e.message : 'Could not load your space.');
+    }
   }, []);
 
   useEffect(() => {
@@ -50,9 +55,28 @@ export default function Space() {
     return () => clearInterval(t);
   }, [status, active, loadCouple]);
 
-  if (status !== 'authed' || !user || couple === undefined) return <main className="grid min-h-screen place-items-center text-muted">Loading…</main>;
+  if (status === 'error') return (
+    <main className="grid min-h-screen place-items-center px-5 py-10">
+      <section className="card w-full max-w-md text-center" role="alert">
+        <h1 className="text-xl font-semibold">Could not restore your session</h1>
+        <p className="mt-2 text-sm text-muted">{authError ?? 'Check your connection and try again.'}</p>
+        <button className="btn-primary mt-5" onClick={() => void retrySession()}>Retry</button>
+      </section>
+    </main>
+  );
+  if (status === 'loading' || status === 'anon' || !user) return <main className="grid min-h-screen place-items-center text-muted">Loading…</main>;
+  if (couple === undefined) return coupleError ? (
+    <main className="grid min-h-screen place-items-center px-5 py-10">
+      <section className="card w-full max-w-md text-center" role="alert">
+        <h1 className="text-xl font-semibold">Could not load your space</h1>
+        <p className="mt-2 text-sm text-muted">{coupleError}</p>
+        <button className="btn-primary mt-5" onClick={() => void loadCouple()}>Try again</button>
+      </section>
+    </main>
+  ) : <main className="grid min-h-screen place-items-center text-muted">Loading…</main>;
 
   const header = (title: string, extra?: ReactNode) => (
+    <>
     <header className="flex h-[4.5rem] w-full items-center justify-between px-4 sm:px-6 lg:px-10">
       <h1 className="flex min-w-0 items-center gap-2 truncate text-base font-semibold sm:text-lg"><BrandMark size={28} className="shrink-0 rounded-md" /><span className="truncate">{title}</span></h1>
       <div className="flex items-center gap-1.5">
@@ -61,6 +85,10 @@ export default function Space() {
         {extra}<button className="btn-ghost px-2.5" aria-label={`Appearance: ${mode === 'auto' ? 'follows your device' : mode}. Tap to change.`} onClick={cycle}>{mode === 'light' ? <Sun className="h-4 w-4" /> : mode === 'dark' ? <Moon className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}</button><button className="btn-ghost px-2.5" aria-label="Settings" onClick={() => setShowSettings(true)}><SettingsIcon className="h-4 w-4" /></button><button className="btn-ghost px-2.5" aria-label="Log out" onClick={logout}><LogOut className="h-4 w-4" /></button>
       </div>
     </header>
+    {coupleError && <p role="alert" className="mx-3 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-600 sm:mx-6 lg:mx-10">
+      <span>{coupleError}</span><button className="font-medium underline" onClick={() => void loadCouple()}>Retry</button>
+    </p>}
+    </>
   );
 
   const settings = showSettings ? <Settings hasPartner={couple?.status === 'active'} onClose={() => setShowSettings(false)} /> : null;
@@ -103,6 +131,8 @@ function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
   const [err, setErr] = useState<string | null>(null);
   const [restoreText, setRestoreText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [initRetry, setInitRetry] = useState(0);
+  const [initFailed, setInitFailed] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -132,6 +162,8 @@ function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
   useEffect(() => {
     let alive = true;
     const x = new E2EE(user.id, couple.id);
+    setErr(null);
+    setInitFailed(false);
     (async () => {
       try {
         await x.init();
@@ -139,10 +171,12 @@ function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
         ref.current = x;
         await refresh();
         setHasBackup(await x.hasBackup());
-      } catch { if (alive) setErr('Could not set up encryption on this device.'); }
+      } catch {
+        if (alive) { setErr('Could not set up encryption on this device.'); setInitFailed(true); }
+      }
     })();
     return () => { alive = false; ref.current = null; };
-  }, [user.id, couple.id, refresh]);
+  }, [user.id, couple.id, refresh, initRetry]);
 
   // Fallback in case a realtime event is missed: re-check devices/keys every 10s (also bootstraps the first key).
   useEffect(() => {
@@ -183,7 +217,9 @@ function ActiveSpace({ user, couple, header, onCoupleChanged }: ActiveProps) {
   return (
     <>
       {header(couple.name, shield)}
-      {err && <p role="alert" className="mx-3 mb-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500 sm:mx-6 lg:mx-10">{err}</p>}
+      {err && <p role="alert" className="mx-3 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500 sm:mx-6 lg:mx-10">
+        <span>{err}</span>{initFailed && <button className="font-medium underline" onClick={() => setInitRetry((v) => v + 1)}>Retry setup</button>}
+      </p>}
 
       {!state || !x ? (
         <main className="grid place-items-center py-20 text-muted">Setting up encryption on this device…</main>

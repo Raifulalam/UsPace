@@ -87,23 +87,30 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
     setCursor(r.nextCursor);
     return r.nextCursor;
   }, [mergeReactions]);
-  const loadPinned = useCallback(() => api<{ messages: WireMessage[] }>('/messages/pinned').then((r) => setPinnedWire(r.messages)).catch(() => {}), []);
+  const loadPinned = useCallback(() => api<{ messages: WireMessage[] }>('/messages/pinned').then((r) => setPinnedWire(r.messages)).catch((e) => setErr(friendly(e))), []);
   const loadReadState = useCallback(async () => {
     try {
       const rs = await api<ReadState>('/messages/read-state');
       setReadState(rs);
       if (!visibleRef.current) { unreadRef.current = rs.unread; onUnreadRef.current(rs.unread); }
-    } catch { /* ignore */ }
+    } catch (e) { setErr(friendly(e)); }
   }, []);
 
-  useEffect(() => { loadPage().catch(() => setErr('Could not load messages')); void loadPinned(); void loadReadState(); }, [loadPage, loadPinned, loadReadState]);
+  useEffect(() => { loadPage().catch((e) => setErr(friendly(e))); void loadPinned(); void loadReadState(); }, [loadPage, loadPinned, loadReadState]);
   useEffect(() => { const t = setInterval(() => setNowTick(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   useEffect(() => {
     const s = connectSocket();
     socketRef.current = s;
-    s.on('connect', () => s.emit('couple:join', (r: { ok: boolean }) => setConn(r?.ok ? 'online' : 'offline')));
-    s.on('connect_error', async (e: Error) => { setConn('offline'); if (e.message === 'unauthorized') await tryRefresh(); });
+    s.on('connect', () => { setErr(null); s.emit('couple:join', (r: { ok: boolean }) => setConn(r?.ok ? 'online' : 'offline')); });
+    s.on('connect_error', async (e: Error) => {
+      setConn('offline');
+      try {
+        if (e.message === 'unauthorized') {
+          if (!await tryRefresh()) setErr('Your session expired. Please sign in again.');
+        } else setErr('Could not connect to chat. Retrying…');
+      } catch (error) { setErr(friendly(error)); }
+    });
     s.on('disconnect', () => setConn('offline'));
     s.on('message:new', (m: WireMessage) => {
       commit(m);
@@ -135,7 +142,7 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
     const last = wire[wire.length - 1].id;
     if (last === lastMarked.current) return;
     lastMarked.current = last;
-    api('/messages/read', { method: 'PUT', body: { upTo: last } }).catch(() => { lastMarked.current = null; });
+    api('/messages/read', { method: 'PUT', body: { upTo: last } }).catch((e) => { lastMarked.current = null; setErr(friendly(e)); });
     setReadState((rs) => (rs ? { ...rs, mine: last, unread: 0 } : rs));
   }, [visible, wire]);
 
@@ -238,8 +245,10 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
   }
   async function remove(m: ChatMessage) {
     if (!m.id || !confirm('Delete this message for both of you?')) return;
-    setWire((p) => p.map((w) => (w.id === m.id ? { ...w, deleted: true, ciphertext: null, nonce: null } : w)));
-    await api(`/messages/${m.id}`, { method: 'DELETE' }).catch(() => setErr('Could not delete message.'));
+    try {
+      await api(`/messages/${m.id}`, { method: 'DELETE' });
+      setWire((p) => p.map((w) => (w.id === m.id ? { ...w, deleted: true, ciphertext: null, nonce: null } : w)));
+    } catch (e) { setErr(friendly(e)); }
   }
   async function setTtl(sec: number) {
     try { await api('/couples/me', { method: 'PATCH', body: { messageTtlSec: sec } }); onCoupleChanged(); setPanel(null); } catch (e) { setErr(friendly(e)); }
@@ -350,7 +359,7 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
       {couple.messageTtlSec > 0 && panel !== 'timer' && <p className="mb-1 text-center text-xs text-muted">⏳ New messages disappear after {ttlLabel}.</p>}
 
       <div className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/50 p-3" role="log" aria-live="polite" aria-relevant="additions">
-        {cursor && !query && <button className="btn-ghost mx-auto mb-3 block text-sm" onClick={() => loadPage(cursor).catch(() => setErr('Could not load earlier messages'))}>Load earlier messages</button>}
+        {cursor && !query && <button className="btn-ghost mx-auto mb-3 block text-sm" onClick={() => loadPage(cursor).catch((e) => setErr(friendly(e)))}>Load earlier messages</button>}
         {shown.length === 0 && <p className="mt-10 text-center text-muted">{query ? 'No messages match.' : 'Say hello 💜 Everything here is encrypted before it leaves your device.'}</p>}
         <ul className="grid gap-2">
           {days.map((g) => (
@@ -383,7 +392,7 @@ export default function Chat({ user, couple, e2ee, keyTick, keyVersion, visible,
           <button className="underline" aria-label={`Cancel sending ${u.name}`} onClick={() => u.controller.abort()}><X className="inline h-3 w-3" /></button>
         </p>
       ))}
-      <p className="h-5 px-2 text-xs text-muted" aria-live="polite">{partnerTyping ? `${partnerName} is typing…` : ''}{note && <span className="text-accent2">{note} </span>}{err && <span role="alert" className="text-red-500">{err}</span>}</p>
+      <p className="min-h-5 px-2 text-xs text-muted" aria-live="polite">{partnerTyping ? `${partnerName} is typing…` : ''}{note && <span className="text-accent2">{note} </span>}{err && <><span role="alert" className="text-red-500">{err} </span><button className="font-medium text-red-500 underline" onClick={() => { setErr(null); void loadPage().catch((e) => setErr(friendly(e))); void loadPinned(); void loadReadState(); }}>Retry</button></>}</p>
 
       {panel === 'stickers' && (
         <div className="card mb-2 grid grid-cols-6 gap-1 p-2" role="group" aria-label="Stickers">
