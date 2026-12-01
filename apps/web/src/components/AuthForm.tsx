@@ -47,7 +47,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       <div className="text-center">
         <Heart className="mx-auto mb-3 h-10 w-10 fill-accent text-accent" aria-hidden />
         <h1 className="text-3xl font-semibold">Our Space</h1>
-        <p className="mt-1 text-muted">A private, end-to-end encrypted place for two.</p>
+        <p className="mt-1 text-muted">A social community and private, end-to-end encrypted space for two.</p>
       </div>
       <form onSubmit={submit} className="card grid gap-4" aria-label={mode === 'login' ? 'Log in' : 'Create account'}>
         {mode === 'login' ? (
@@ -61,7 +61,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               <input id="displayName" className="input" maxLength={50} value={f.displayName} onChange={set('displayName')} /></div>
             <div><label className="label" htmlFor="email">Email</label>
               <input id="email" type="email" className="input" autoComplete="email" required value={f.email} onChange={set('email')} /></div>
-            <div><label className="label" htmlFor="birthDate">Date of birth (18+ only)</label>
+            <div><label className="label" htmlFor="birthDate">Date of birth (13+ only)</label>
               <input id="birthDate" type="date" className="input" required value={f.birthDate} onChange={set('birthDate')} /></div>
           </>
         )}

@@ -30,6 +30,11 @@ require('../src/models/ApplicationSettings');
 require('../src/models/MessageReaction');
 require('../src/models/ReadState');
 require('../src/models/CallHistory');
+require('../src/models/SocialPost');
+require('../src/models/SocialComment');
+require('../src/models/SocialReaction');
+require('../src/models/SocialJoinMessage');
+require('../src/models/SocialMediaAsset');
 
 // Always use a dedicated local test database.
 // Do not use your production database here.

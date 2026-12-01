@@ -13,13 +13,18 @@ const Album = require('../models/Album');
 const MediaAsset = require('../models/MediaAsset');
 const Block = require('../models/Block');
 const CallHistory = require('../models/CallHistory');
+const SocialPost = require('../models/SocialPost');
+const SocialComment = require('../models/SocialComment');
+const SocialReaction = require('../models/SocialReaction');
+const SocialJoinMessage = require('../models/SocialJoinMessage');
+const SocialMediaAsset = require('../models/SocialMediaAsset');
 const { getStorage } = require('../storage');
 const { closedCoupleCutoff } = require('../utils/privacy');
 
 /**
  * PERMANENT deletion. What is erased and what is kept:
  *  - closed rooms (30 days after closing): messages, drawings, memories, albums, files (and their stored bytes), key envelopes, invitations, the room itself.
- *  - deleted accounts (after the 14-day grace period): the account, devices, sessions, recovery backup, blocks, invitations.
+ *  - deleted accounts (after the 14-day grace period): the account, devices, sessions, recovery backup, blocks, invitations, social content and uploads.
  *  - KEPT: abuse reports (safety/legal), and admin audit and payment records (added in later phases).
  */
 async function purgeCouple(couple) {
@@ -37,6 +42,7 @@ async function purgeCouple(couple) {
     keyEnvelopes: await count(RoomKeyEnvelope.deleteMany({ coupleId: id })),
     invitations: await count(Invitation.deleteMany({ coupleId: id })),
     calls: await count(CallHistory.deleteMany({ coupleId: id })),
+    anonymousJoinMessages: await count(SocialJoinMessage.deleteMany({ coupleId: id })),
   };
   await Couple.deleteOne({ _id: id });
   return out;
@@ -54,6 +60,17 @@ async function purgeUser(user) {
   await Block.deleteMany({ $or: [{ blockerId: user._id }, { blockedId: user._id }] });
   await CallHistory.deleteMany({ $or: [{ callerId: user._id }, { calleeId: user._id }] });
   await Invitation.deleteMany({ $or: [{ inviterId: user._id }, { inviteeId: user._id }] });
+  const posts = await SocialPost.find({ authorId: user._id }).select('_id');
+  const postIds = posts.map((post) => post._id);
+  const publicMedia = await SocialMediaAsset.find({ ownerId: user._id, status: { $ne: 'deleted' } }).select('storageKey');
+  for (const asset of publicMedia) await getStorage().delete(asset.storageKey).catch(() => {});
+  await Promise.all([
+    SocialPost.deleteMany({ authorId: user._id }),
+    SocialComment.deleteMany({ $or: [{ authorId: user._id }, { postId: { $in: postIds } }] }),
+    SocialReaction.deleteMany({ $or: [{ userId: user._id }, { postId: { $in: postIds } }] }),
+    SocialJoinMessage.deleteMany({ $or: [{ senderId: user._id }, ...(user.coupleId ? [{ coupleId: user.coupleId }] : [])] }),
+    SocialMediaAsset.deleteMany({ ownerId: user._id }),
+  ]);
   await User.deleteOne({ _id: user._id, status: 'pending_deletion' });
   return true;
 }

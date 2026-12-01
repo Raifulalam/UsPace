@@ -202,7 +202,7 @@ function ReportSection({ hasPartner }: { hasPartner: boolean }) {
         <label className="label" htmlFor="rp-cat">What happened?</label>
         <select id="rp-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="harassment">Harassment or threats</option><option value="impersonation">Pretending to be someone else</option>
-          <option value="underage">Someone who seems under 18</option><option value="sexual_content">Unwanted sexual content</option>
+          <option value="underage">Someone who seems under 13</option><option value="sexual_content">Unwanted sexual content</option>
           <option value="spam">Spam or scams</option><option value="other">Something else</option>
         </select>
         <fieldset className="flex gap-4 text-sm"><legend className="sr-only">Who</legend>

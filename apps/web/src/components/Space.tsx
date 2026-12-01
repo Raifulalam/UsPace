@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Brush, Heart, Home as HomeIcon, Images, KeyRound, LogOut, MessageCircle, Monitor, Moon, Settings as SettingsIcon, ShieldAlert, ShieldCheck, Sun } from 'lucide-react';
+import { Brush, Heart, Home as HomeIcon, Images, KeyRound, LogOut, MessageCircle, Monitor, Moon, Settings as SettingsIcon, ShieldAlert, ShieldCheck, Sun, UsersRound } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/session';
 import { useAppearance } from '@/lib/appearance';
@@ -16,12 +16,14 @@ import LoveCanvas from './LoveCanvas';
 import Memories from './Memories';
 import SecurityPanel from './SecurityPanel';
 import RecoveryKeyDialog from './RecoveryKeyDialog';
+import SocialFeed from './SocialFeed';
 
 export default function Space() {
   const { user, status, logout } = useAuth();
   const router = useRouter();
   const [couple, setCouple] = useState<Couple | null | undefined>(undefined);
   const [showSettings, setShowSettings] = useState(false);
+  const [section, setSection] = useState<'social' | 'space'>('social');
   const { mode, cycle } = useAppearance(couple?.theme);
 
   const loadCouple = useCallback(async () => {
@@ -33,6 +35,11 @@ export default function Space() {
     if (status === 'anon') router.replace('/login');
     if (status === 'authed') loadCouple();
   }, [status, router, loadCouple]);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('view');
+    setSection(requested === 'social' ? 'social' : requested ? 'space' : 'social');
+  }, []);
 
   // Poll: quickly while waiting for a partner to confirm, slowly otherwise (detects the partner closing the room).
   const active = couple?.status === 'active';
@@ -46,12 +53,19 @@ export default function Space() {
 
   const header = (title: string, extra?: ReactNode) => (
     <header className="flex h-[4.5rem] w-full items-center justify-between px-4 sm:px-6 lg:px-10">
-      <h1 className="flex items-center gap-2 text-lg font-semibold"><Heart className="h-5 w-5 fill-accent text-accent" aria-hidden />{title}</h1>
-      <div className="flex items-center gap-2">{extra}<button className="btn-ghost" aria-label={`Appearance: ${mode === 'auto' ? 'follows your device' : mode}. Tap to change.`} onClick={cycle}>{mode === 'light' ? <Sun className="h-4 w-4" /> : mode === 'dark' ? <Moon className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}</button><button className="btn-ghost" aria-label="Settings" onClick={() => setShowSettings(true)}><SettingsIcon className="h-4 w-4" /></button><button className="btn-ghost" aria-label="Log out" onClick={logout}><LogOut className="h-4 w-4" /></button></div>
+      <h1 className="flex min-w-0 items-center gap-2 truncate text-base font-semibold sm:text-lg"><Heart className="h-5 w-5 shrink-0 fill-accent text-accent" aria-hidden /><span className="truncate">{title}</span></h1>
+      <div className="flex items-center gap-1.5">
+        <button className={`btn-ghost px-2.5 ${section === 'social' ? 'border-accent2 bg-accent2/10' : ''}`} aria-current={section === 'social' ? 'page' : undefined} onClick={() => setSection('social')}><UsersRound className="h-4 w-4" aria-hidden /><span className="max-sm:sr-only">Community</span></button>
+        <button className={`btn-ghost px-2.5 ${section === 'space' ? 'border-accent2 bg-accent2/10' : ''}`} aria-current={section === 'space' ? 'page' : undefined} onClick={() => setSection('space')}><HomeIcon className="h-4 w-4" aria-hidden /><span className="max-sm:sr-only">Our Space</span></button>
+        {extra}<button className="btn-ghost px-2.5" aria-label={`Appearance: ${mode === 'auto' ? 'follows your device' : mode}. Tap to change.`} onClick={cycle}>{mode === 'light' ? <Sun className="h-4 w-4" /> : mode === 'dark' ? <Moon className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}</button><button className="btn-ghost px-2.5" aria-label="Settings" onClick={() => setShowSettings(true)}><SettingsIcon className="h-4 w-4" /></button><button className="btn-ghost px-2.5" aria-label="Log out" onClick={logout}><LogOut className="h-4 w-4" /></button>
+      </div>
     </header>
   );
 
   const settings = showSettings ? <Settings hasPartner={couple?.status === 'active'} onClose={() => setShowSettings(false)} /> : null;
+  if (section === 'social') {
+    return <>{header('Community')}<SocialFeed user={user} couple={couple ?? null} />{settings}</>;
+  }
   if (couple?.status === 'suspended') {
     return (
       <>

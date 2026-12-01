@@ -17,6 +17,11 @@ const { signAccessToken } = require('../utils/tokens');
 const { maskIp, describeAgent, deletionDate } = require('../utils/privacy');
 const { sendPasswordResetEmail } = require('./mailer');
 const coupleService = require('./coupleService');
+const SocialPost = require('../models/SocialPost');
+const SocialComment = require('../models/SocialComment');
+const SocialReaction = require('../models/SocialReaction');
+const SocialJoinMessage = require('../models/SocialJoinMessage');
+const SocialMediaAsset = require('../models/SocialMediaAsset');
 
 const now = () => new Date();
 const revokeAll = (userId, except) =>
@@ -113,7 +118,8 @@ async function cancelDeletion(identifier, password) {
 // Contents of messages, memories and drawings are end-to-end encrypted, so the server can only export what it holds in the clear.
 async function exportData(user, rawRefresh) {
   const full = await User.findById(user._id).select('+birthDate');
-  const [devices, sessions, couple, blocks, reports, sent, ops, memories, assets, invitations] = await Promise.all([
+  const postIds = await SocialPost.find({ authorId: user._id, deletedAt: null }).distinct('_id');
+  const [devices, sessions, couple, blocks, reports, sent, ops, memories, assets, invitations, posts, comments, likesGiven, likesReceived, joinMessagesSent, joinMessagesReceived] = await Promise.all([
     Device.find({ userId: user._id }),
     listSessions(user, rawRefresh),
     user.coupleId ? Couple.findOne({ _id: user.coupleId, members: user._id }) : null,
@@ -124,6 +130,12 @@ async function exportData(user, rawRefresh) {
     Memory.countDocuments({ createdBy: user._id, deletedAt: null }),
     MediaAsset.find({ uploaderId: user._id, status: { $ne: 'deleted' } }).select('sizeBytes'),
     Invitation.countDocuments({ $or: [{ inviterId: user._id }, { inviteeId: user._id }] }),
+    SocialPost.find({ authorId: user._id, deletedAt: null }).select('kind text mediaId createdAt'),
+    SocialComment.find({ authorId: user._id, deletedAt: null }).select('postId text createdAt'),
+    SocialReaction.countDocuments({ userId: user._id }),
+    SocialReaction.countDocuments({ postId: { $in: postIds } }),
+    SocialJoinMessage.find({ senderId: user._id, deletedAt: null }).select('coupleId text createdAt'),
+    user.coupleId ? SocialJoinMessage.find({ coupleId: user.coupleId, deletedAt: null }).select('text createdAt') : [],
   ]);
   return {
     exportedAt: now().toISOString(),
@@ -131,7 +143,13 @@ async function exportData(user, rawRefresh) {
     devices: devices.map((d) => ({ id: d.id, label: d.label, publicKey: d.publicKey, createdAt: d.createdAt, revokedAt: d.revokedAt ?? null })),
     sessions,
     couple: couple ? { id: couple.id, status: couple.status, name: couple.name, theme: couple.theme, anniversaryDate: couple.anniversaryDate ?? null, createdAt: couple.createdAt, storageUsedBytes: couple.storageUsed } : null,
-    counts: { messagesSent: sent, drawingActionsMade: ops, memoriesCreated: memories, filesUploaded: assets.length, bytesUploaded: assets.reduce((n, a) => n + a.sizeBytes, 0), invitations },
+    counts: { messagesSent: sent, drawingActionsMade: ops, memoriesCreated: memories, filesUploaded: assets.length, bytesUploaded: assets.reduce((n, a) => n + a.sizeBytes, 0), invitations, socialPosts: posts.length, socialComments: comments.length, socialLikesGiven: likesGiven, socialLikesReceived: likesReceived, anonymousMessagesSent: joinMessagesSent.length, anonymousMessagesReceived: joinMessagesReceived.length },
+    socialContent: {
+      posts: posts.map((p) => ({ kind: p.kind, text: p.text, mediaId: p.mediaId ? String(p.mediaId) : null, createdAt: p.createdAt })),
+      comments: comments.map((c) => ({ postId: c.postId, text: c.text, createdAt: c.createdAt })),
+      anonymousMessagesSent: joinMessagesSent.map((m) => ({ coupleId: m.coupleId, text: m.text, createdAt: m.createdAt })),
+      anonymousMessagesReceived: joinMessagesReceived.map((m) => ({ text: m.text, createdAt: m.createdAt })),
+    },
     blockedUsers: blocks.map((b) => b.blockedId?.username).filter(Boolean),
     reportsFiled: reports.map((r) => ({ category: r.category, status: r.status, createdAt: r.createdAt })),
     note: 'Your messages, memories, drawings and files are end-to-end encrypted. We cannot read them, so they are not in this file. Export them from the app on a device that holds your keys.',

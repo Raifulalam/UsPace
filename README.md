@@ -29,7 +29,7 @@ cd ../web && cp .env.example .env.local && npm run dev   # http://localhost:3000
 
 | Area | State |
 |---|---|
-| Register / login / logout / refresh rotation + reuse detection / lockout / age gate | Implemented, tests written, **not yet executed** |
+| Register / login / logout / refresh rotation + reuse detection / lockout / 13+ age gate | Implemented, tests written, **not yet executed** |
 | Email verification | Token flow implemented; **mailer is a stub** (needs SES/Postmark/etc.) |
 | Couple room + invitation (create, accept, confirm, reject, revoke, leave) | Implemented, tests written, **not yet executed** |
 | Socket.IO auth + server-derived room join + typing/presence | Implemented, tests written, **not yet executed** |
@@ -38,8 +38,15 @@ cd ../web && cp .env.example .env.local && npm run dev   # http://localhost:3000
 | Web app (`apps/web`): auth, couple onboarding, device approval, recovery key, safety number, encrypted real-time chat with hearts | Implemented (Phase 2b), **never built or run**; typecheck blocked on missing dependencies |
 | Live Love Canvas (Phase 3): encrypted ops, server-ordered seq, live previews, undo/redo, clear, text, stickers, backgrounds, PNG download, favorites, reconnect replay | Implemented. `canvas-core` tests **pass (11/11, run)**. API canvas tests + crypto test + the UI are **not yet run** |
 | Android live wallpaper (`apps/android`): partner's canvas live on the phone, encrypted on-device, hidden on lock screen by default | Written, **not compiled or run** (no Android SDK here). Shared drawing-rule cases pass in JS (41/41); the Kotlin port runs the same cases via `./gradlew test` |
+| Social community: standalone feed, photo posts, video reels, wishes, announcements, likes, comments, couple discovery, anonymous join-interest messages | Implemented; API and web checks **not yet run** |
 | Password reset, device/session list, account deletion/export, MFA | Phase 1b |
 | Chat, canvas, memories, media, calls, admin, subscriptions, web UI | Not started |
+
+## Social community
+
+Users can use the social experience without being part of a couple: view and post photo posts and video reels, create wishes and announcements, and receive likes and comments. Solo users can send anonymous join-interest messages to paired couples that have opted in. These messages are inquiries only and never add anyone to a couple; couple rooms still support at most two people. Users can block accounts and report public posts.
+
+The minimum age is 13+, or higher where local law requires it. Public community content is visible to signed-in users and is not end-to-end encrypted. Anonymous messages conceal the sender from the couple, but the service retains sender identity for safety and abuse prevention.
 
 The code was syntax-checked with `node --check` only. Dependencies could not be installed in the
 authoring sandbox (no network), so run `npm install && npm test` and send me any failures.

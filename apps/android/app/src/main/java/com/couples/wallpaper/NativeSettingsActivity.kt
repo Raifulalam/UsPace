@@ -39,7 +39,7 @@ import java.net.URLEncoder
 private val REPORT_CATEGORIES = listOf(
     "harassment" to "Harassment or threats",
     "impersonation" to "Pretending to be someone else",
-    "underage" to "Someone who seems under 18",
+    "underage" to "Someone who seems under 13",
     "sexual_content" to "Unwanted sexual content",
     "spam" to "Spam or scams",
     "other" to "Something else",
@@ -60,6 +60,7 @@ class NativeSettingsActivity : ComponentActivity() {
             var theme by remember { mutableStateOf("lavender") }
             var retentionSec by remember { mutableIntStateOf(0) }
             var anniversary by remember { mutableStateOf("") }
+            var acceptJoinMessages by remember { mutableStateOf(false) }
 
             // Wallpaper privacy
             var hideWhenLocked by remember { mutableStateOf(SyncHub.store.hideWhenLocked) }
@@ -93,6 +94,7 @@ class NativeSettingsActivity : ComponentActivity() {
                     name = couple.optString("name", "Our Space")
                     theme = couple.optString("theme", "lavender")
                     retentionSec = couple.optInt("messageTtlSec", 0)
+                    acceptJoinMessages = couple.optBoolean("acceptJoinMessages", false)
                     anniversary = couple.optString("anniversaryDate").takeIf { it.isNotBlank() && it != "null" }?.take(10).orEmpty()
                 }.onFailure { message = it.message ?: "Could not load space settings." }
                 loadBlocks()
@@ -131,10 +133,15 @@ class NativeSettingsActivity : ComponentActivity() {
                                     }
                                 }
                                 OutlinedTextField(anniversary, { anniversary = it }, label = { Text("Anniversary (YYYY-MM-DD, optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = acceptJoinMessages, onCheckedChange = { acceptJoinMessages = it })
+                                    Text("Accept anonymous join-interest messages")
+                                }
+                                Text("These are inquiries only and never add anyone to your room.", style = MaterialTheme.typography.bodySmall)
                                 Button(
                                     onClick = {
                                         saving = true; message = null; note = null
-                                        NativeSettingsSaver.save(scope, name, theme, retentionSec, anniversary) { err ->
+                                        NativeSettingsSaver.save(scope, name, theme, retentionSec, anniversary, acceptJoinMessages) { err ->
                                             saving = false
                                             if (err != null) message = err else note = "Space settings saved."
                                         }
@@ -275,6 +282,7 @@ private object NativeSettingsSaver {
         theme: String,
         retentionSec: Int,
         anniversary: String,
+        acceptJoinMessages: Boolean,
         done: (String?) -> Unit,
     ) {
         scope.launch {
@@ -293,6 +301,7 @@ private object NativeSettingsSaver {
                     .put("name", name.trim())
                     .put("theme", normalizedTheme)
                     .put("messageTtlSec", retentionSec)
+                    .put("acceptJoinMessages", acceptJoinMessages)
                 if (date.isNotEmpty()) body.put("anniversaryDate", date)
                 SyncHub.api.patch("/couples/me", body)
                 SyncHub.store.coupleTheme = normalizedTheme

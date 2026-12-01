@@ -10,7 +10,7 @@ const schema = z.object({
   SHARED_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(3650),
   CLIENT_ORIGIN: z.string().url(),
   ADDITIONAL_CLIENT_ORIGINS: z.string().default('http://127.0.0.1:3000').transform((v) => v.split(',').map((x) => x.trim()).filter(Boolean)),
-  MIN_AGE: z.coerce.number().int().min(13).default(18),
+  MIN_AGE: z.coerce.number().int().min(13).default(13),
   INVITATION_TTL_HOURS: z.coerce.number().positive().default(72),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
   // Admin area. Optional so existing setups keep working: without both secrets the admin API stays switched off.

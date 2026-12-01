@@ -56,6 +56,7 @@ export function RoomSettings({ couple, onSaved }: { couple: Couple; onSaved: () 
   const [theme, setTheme] = useState<string>(couple.theme);
   const [date, setDate] = useState(couple.anniversaryDate?.slice(0, 10) ?? '');
   const [ttl, setTtl] = useState(couple.messageTtlSec || 0);
+  const [acceptJoinMessages, setAcceptJoinMessages] = useState(couple.acceptJoinMessages);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -67,6 +68,7 @@ export function RoomSettings({ couple, onSaved }: { couple: Couple; onSaved: () 
     if (theme !== couple.theme) patch.theme = theme;
     if (date && date !== couple.anniversaryDate?.slice(0, 10)) patch.anniversaryDate = date;
     if (ttl !== (couple.messageTtlSec || 0)) patch.messageTtlSec = ttl;
+    if (acceptJoinMessages !== couple.acceptJoinMessages) patch.acceptJoinMessages = acceptJoinMessages;
     if (Object.keys(patch).length === 0) { setMsg('Nothing to change.'); return; }
     setBusy(true);
     try { await api('/couples/me', { method: 'PATCH', body: patch }); setMsg('Saved. Your partner sees the changes too.'); onSaved(); }
@@ -82,6 +84,7 @@ export function RoomSettings({ couple, onSaved }: { couple: Couple; onSaved: () 
         ))}</div></fieldset>
         <div><label className="label" htmlFor="rm-date">Anniversary / first-met date</label><input id="rm-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div><label className="label" htmlFor="rm-ttl">Disappearing messages</label><select id="rm-ttl" className="input" value={ttl} onChange={(e) => setTtl(Number(e.target.value))}>{TTL_OPTIONS.map((o) => <option key={o.sec} value={o.sec}>{o.label}</option>)}</select></div>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={acceptJoinMessages} onChange={(e) => setAcceptJoinMessages(e.target.checked)} /><span>Accept anonymous join-interest messages<br /><span className="text-xs text-muted">People can send an inquiry, but cannot join your couple automatically.</span></span></label>
         {err && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500">{err}</p>}
         {msg && <p role="status" className="text-sm text-accent2">{msg}</p>}
         <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>

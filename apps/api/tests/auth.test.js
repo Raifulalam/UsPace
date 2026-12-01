@@ -17,13 +17,20 @@ describe('registration', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|birthDate/);
     expect(res.headers['set-cookie'][0]).toMatch(/HttpOnly/);
   });
-  test('rejects under-age users', async () => {
-    const year = new Date().getUTCFullYear() - 16;
+  test('allows users aged 13 and older and rejects younger users', async () => {
+    const now = new Date();
+    const year = now.getUTCFullYear() - 13;
+    const underageDate = new Date(Date.UTC(year, now.getUTCMonth(), now.getUTCDate() + 1)).toISOString().slice(0, 10);
     const res = await request(app).post('/api/v1/auth/register').send({
-      username: 'kid', email: 'kid@example.com', password: PASSWORD, birthDate: `${year}-01-01`,
+      username: 'kid', email: 'kid@example.com', password: PASSWORD, birthDate: underageDate,
     });
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('UNDERAGE');
+    const eligible = await request(app).post('/api/v1/auth/register').send({
+      username: 'youngteen', email: 'youngteen@example.com', password: PASSWORD,
+      birthDate: `${now.getUTCFullYear() - 13}-01-01`,
+    });
+    expect(eligible.status).toBe(201);
   });
   test('rejects duplicates, weak passwords and role injection', async () => {
     const u = await registerUser(app);
@@ -33,6 +40,12 @@ describe('registration', () => {
     expect(weak.status).toBe(400);
     const inject = await request(app).post('/api/v1/auth/register').send({ ...u.body, username: 'evil', email: 'e@e.com', role: 'superadmin' });
     expect(inject.status).toBe(400);
+  });
+  test('rejects invalid calendar birth dates', async () => {
+    const res = await request(app).post('/api/v1/auth/register').send({
+      username: 'badbirth', email: 'badbirth@example.com', password: PASSWORD, birthDate: '2000-02-31',
+    });
+    expect(res.status).toBe(400);
   });
 });
 

@@ -157,7 +157,7 @@ class MainActivity : Activity() {
         val id = field("Username or email", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val username = field("Username (3-24 letters, numbers, _ or .)")
         val email = field("Email", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        val birthDate = field("Date of birth (YYYY-MM-DD)")
+        val birthDate = field("Date of birth (13+; YYYY-MM-DD)")
         val displayName = field("Display name (optional)")
         val pw = field("Password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val consent = CheckBox(this).apply {

@@ -22,6 +22,9 @@ const userSchema = new mongoose.Schema(
     deletionScheduledAt: Date,
     suspension: { reason: String, at: Date, by: String },
     readReceipts: { type: Boolean, default: true }, // share "seen" with your partner (and see theirs)
+    socialUploadDay: { type: String, select: false },
+    socialUploadBytes: { type: Number, default: 0, select: false },
+    socialUploadCount: { type: Number, default: 0, select: false },
     tokenVersion: { type: Number, default: 0 }, // bump to invalidate all access tokens
     failedLoginCount: { type: Number, default: 0 },
     lockUntil: Date,

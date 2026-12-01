@@ -34,11 +34,15 @@ const send = (res, status, { user, session }) => {
 };
 
 const { passwordSchema: password } = require('../schemas/password');
+const birthDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').refine((value) => {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}, 'Enter a valid calendar date');
 const registerSchema = z.object({
   username: z.string().regex(/^[a-zA-Z0-9_.]{3,24}$/, '3-24 letters, numbers, _ or .'),
   email: z.string().email().max(254),
   password,
-  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+  birthDate,
   displayName: z.string().trim().min(1).max(50).optional(),
   termsAccepted: z.literal(true).optional(),
   privacyAccepted: z.literal(true).optional(),

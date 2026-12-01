@@ -36,6 +36,7 @@ function createApp() {
   app.use('/api/v1/media', requireFeature('media'), require('./routes/media'));
   app.use('/api/v1/users', require('./routes/users'));
   app.use('/api/v1/safety', require('./routes/safety'));
+  app.use('/api/v1/social', require('./routes/social'));
   app.use('/api/v1/memories', requireFeature('memories'), require('./routes/memories'));
 
   app.use(notFound);

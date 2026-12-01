@@ -138,7 +138,7 @@ private fun NativeAuthScreen(onAuthenticated: () -> Unit) {
     ) {
         Text("Our Space", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
-        Text("A private, end-to-end encrypted place for two.")
+        Text("A social community and private, end-to-end encrypted space for two.")
         Spacer(Modifier.height(24.dp))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -149,7 +149,7 @@ private fun NativeAuthScreen(onAuthenticated: () -> Unit) {
                 } else if (registerMode) {
                     Field("Username", username) { username = it }
                     Field("Email", email) { email = it }
-                    Field("Date of birth (YYYY-MM-DD)", birthDate) { birthDate = it }
+                    Field("Date of birth (13+; YYYY-MM-DD)", birthDate) { birthDate = it }
                     Field("Display name (optional)", displayName) { displayName = it }
                 } else {
                     Field("Username or email", identifier) { identifier = it }
