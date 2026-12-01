@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Heart, Phone, PhoneIncoming, PhoneOutgoing, Trash2, Video } from 'lucide-react';
+import { ChevronDown, ChevronUp, Heart, Phone, PhoneIncoming, PhoneOutgoing, Trash2, Video } from 'lucide-react';
 import { TTL_OPTIONS, anniversaryInfo, formatDuration, formatRelative, localTodayMs } from '@couples/space-core';
 import type { E2EE } from '@/lib/e2ee';
 import type { Couple, User } from '@/lib/types';
@@ -98,6 +98,7 @@ type CallRow = { id: string; direction: 'outgoing' | 'incoming'; type: 'audio' |
 export function CallCard({ partnerName, visible }: { partnerName: string; visible: boolean }) {
   const { start, busy, available } = useCalls();
   const [rows, setRows] = useState<CallRow[]>([]);
+  const [minimized, setMinimized] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const load = useCallback(async () => {
@@ -119,44 +120,49 @@ export function CallCard({ partnerName, visible }: { partnerName: string; visibl
   const hide = async (id: string) => { try { await api(`/calls/history/${id}`, { method: 'DELETE' }); setRows((r) => r.filter((x) => x.id !== id)); } catch (e) { setErr(friendly(e)); } };
   return (
     <section className="card" aria-labelledby="h-calls">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className={`flex items-center justify-between gap-2 ${minimized ? '' : 'mb-3'}`}>
         <h3 id="h-calls" className="font-semibold">Calls</h3>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button className="btn-ghost px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('audio')}><Phone className="h-4 w-4" aria-hidden />Voice</button>
           <button className="btn-primary px-3 py-1.5 text-sm" disabled={!available || busy} onClick={() => start('video')}><Video className="h-4 w-4" aria-hidden />Video</button>
+          <button className="btn-ghost h-9 w-9 p-0" aria-label={minimized ? 'Expand call history' : 'Minimize call history'} aria-expanded={!minimized} aria-controls="call-history-list" onClick={() => setMinimized((value) => !value)}>
+            {minimized ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronUp className="h-4 w-4" aria-hidden />}
+          </button>
         </div>
       </div>
-      {err && <p role="alert" className="mb-2 text-sm text-red-500">{err} <button className="font-medium underline" onClick={() => void load()}>Retry</button></p>}
-      {loading && rows.length === 0 ? <p role="status" className="text-sm text-muted">Loading calls…</p>
-        : rows.length === 0 && !err ? <p className="text-sm text-muted">No calls yet.</p>
-          : (
-            <ul className="max-h-64 divide-y divide-line overflow-y-auto border-t border-line">
-              {rows.map((c) => {
-                const d = describe(c);
-                const DirectionIcon = c.direction === 'incoming' ? PhoneIncoming : PhoneOutgoing;
-                return (
-                  <li key={c.id} className="group flex items-center gap-3 py-3">
-                    <div className="relative shrink-0">
-                      <Avatar name={partnerName} size={44} />
-                      <span className={`absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border-2 border-surface ${d.bad ? 'bg-red-500 text-white' : 'bg-emerald-500 text-white'}`}>
-                        <DirectionIcon className="h-3 w-3" aria-hidden />
-                      </span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className={`truncate font-medium ${d.bad ? 'text-red-500' : ''}`}>{partnerName}</p>
-                      <p className={`truncate text-sm ${d.bad ? 'text-red-500' : 'text-muted'}`}>{d.text}</p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <time className="text-xs text-muted" dateTime={c.startedAt}>{formatRelative(Date.parse(c.startedAt))}</time>
-                      <button className="rounded-full p-1.5 text-muted hover:bg-line/50 hover:text-ink focus-visible:text-ink" aria-label={`Remove ${d.text} from my history`} onClick={() => hide(c.id)}>
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+      <div id="call-history-list" hidden={minimized}>
+        {err && <p role="alert" className="mb-2 text-sm text-red-500">{err} <button className="font-medium underline" onClick={() => void load()}>Retry</button></p>}
+        {loading && rows.length === 0 ? <p role="status" className="text-sm text-muted">Loading calls…</p>
+          : rows.length === 0 && !err ? <p className="text-sm text-muted">No calls yet.</p>
+            : (
+              <ul className="max-h-64 divide-y divide-line overflow-y-auto border-t border-line">
+                {rows.map((c) => {
+                  const d = describe(c);
+                  const DirectionIcon = c.direction === 'incoming' ? PhoneIncoming : PhoneOutgoing;
+                  return (
+                    <li key={c.id} className="group flex items-center gap-3 py-3">
+                      <div className="relative shrink-0">
+                        <Avatar name={partnerName} size={44} />
+                        <span className={`absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border-2 border-surface ${d.bad ? 'bg-red-500 text-white' : 'bg-emerald-500 text-white'}`}>
+                          <DirectionIcon className="h-3 w-3" aria-hidden />
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className={`truncate font-medium ${d.bad ? 'text-red-500' : ''}`}>{partnerName}</p>
+                        <p className={`truncate text-sm ${d.bad ? 'text-red-500' : 'text-muted'}`}>{d.text}</p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <time className="text-xs text-muted" dateTime={c.startedAt}>{formatRelative(Date.parse(c.startedAt))}</time>
+                        <button className="rounded-full p-1.5 text-muted hover:bg-line/50 hover:text-ink focus-visible:text-ink" aria-label={`Remove ${d.text} from my history`} onClick={() => hide(c.id)}>
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+      </div>
     </section>
   );
 }
