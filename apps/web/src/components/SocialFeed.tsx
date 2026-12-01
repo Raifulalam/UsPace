@@ -66,14 +66,20 @@ async function uploadSocialMedia(file: File, mime: string) {
   return asset.id;
 }
 
-function SocialMedia({ id, mime }: { id: string; mime: string | null }) {
+function SocialMedia({ id, mime, postKind }: { id: string; mime: string | null; postKind: PostKind }) {
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const mediaRef = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
+  const isPhoto = mime?.startsWith('image/') ?? postKind === 'post';
+
   useEffect(() => {
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [url]);
-  const load = async () => {
+  const load = useCallback(async () => {
+    if (started.current || url) return;
+    started.current = true;
     setBusy(true); setErr(null);
     try {
       const fetchBlob = () => fetchResponse(`${API_BASE}/api/v1/social/media/${id}/blob`, {
@@ -84,16 +90,42 @@ function SocialMedia({ id, mime }: { id: string; mime: string | null }) {
       if (!response.ok) throw new ApiError(response.status, 'MEDIA_LOAD_FAILED', 'Could not load this media.');
       const blob = await response.blob();
       setUrl(URL.createObjectURL(new Blob([blob], { type: mime ?? blob.type })));
-    } catch (error) { setErr(errorText(error)); }
+    } catch (error) { started.current = false; setErr(errorText(error)); }
     finally { setBusy(false); }
-  };
+  }, [id, mime, url]);
 
-  if (err) return <div className="grid gap-1 text-sm text-red-500"><p role="alert">{err}</p><button className="w-fit underline" onClick={() => void load()}>Retry</button></div>;
-  if (!url) return <button className="btn-ghost w-full" disabled={busy} onClick={() => void load()}>{busy ? 'Loading media…' : mime?.startsWith('video/') ? 'Load reel video' : 'Load photo'}</button>;
-  return mime?.startsWith('video/')
-    ? <video src={url} controls playsInline preload="metadata" className="max-h-[34rem] w-full rounded-xl bg-black" />
-    // eslint-disable-next-line @next/next/no-img-element
-    : <img src={url} alt="Attached to post" className="max-h-[34rem] w-full rounded-xl object-contain" />;
+  useEffect(() => {
+    if (!isPhoto || url || err || started.current) return;
+    const element = mediaRef.current;
+    if (!element || !('IntersectionObserver' in window)) { void load(); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { void load(); observer.disconnect(); }
+    }, { rootMargin: '400px 0px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [err, isPhoto, load, url]);
+
+  const retry = () => { started.current = false; void load(); };
+
+  if (isPhoto) {
+    return (
+      <div ref={mediaRef} className="overflow-hidden rounded-xl bg-bg">
+        {url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt="Photo attached to post" loading="lazy" className="max-h-[42rem] w-full object-cover" />
+        ) : err ? (
+          <div className="grid min-h-48 place-content-center gap-2 p-4 text-center text-sm text-red-500">
+            <p role="alert">{err}</p><button className="underline" onClick={retry}>Retry photo</button>
+          </div>
+        ) : (
+          <div className="grid min-h-48 place-content-center text-sm text-muted" role="status">{busy ? 'Loading photo…' : 'Photo will load as you scroll'}</div>
+        )}
+      </div>
+    );
+  }
+  if (err) return <div className="grid gap-1 text-sm text-red-500"><p role="alert">{err}</p><button className="w-fit underline" onClick={retry}>Retry</button></div>;
+  if (!url) return <button className="btn-ghost w-full" disabled={busy} onClick={() => void load()}>{busy ? 'Loading reel…' : 'Play reel'}</button>;
+  return <video src={url} controls playsInline preload="metadata" className="max-h-[42rem] w-full rounded-xl bg-black" />;
 }
 
 function PostCard({ post, user, onChanged }: { post: Post; user: User; onChanged: () => void }) {
@@ -165,8 +197,8 @@ function PostCard({ post, user, onChanged }: { post: Post; user: User; onChanged
         </div>
         <span className="shrink-0 rounded-full bg-accent2/10 px-2.5 py-1 text-xs text-accent2">{postLabels[post.kind]}</span>
       </header>
+      {post.mediaId && <SocialMedia id={post.mediaId} mime={post.mediaMime} postKind={post.kind} />}
       <p className="whitespace-pre-wrap break-words">{post.text}</p>
-      {post.mediaId && <SocialMedia id={post.mediaId} mime={post.mediaMime} />}
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
         <button className="btn-ghost px-3 py-1.5" disabled={busy} aria-pressed={post.liked} onClick={() => void liked()}>
           <Heart className={`h-4 w-4 ${post.liked ? 'fill-accent text-accent' : ''}`} aria-hidden />{post.likes}
